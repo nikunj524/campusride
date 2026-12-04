@@ -1,403 +1,530 @@
-# 🚗 CampusRide - Campus Ride Sharing Platform
+# 🚗 CampusRide – Campus Ride Sharing Platform
 
-Complete microservices-based ride-sharing application for campus communities built with Spring Boot and React.
+A microservices-based ride-sharing platform designed for college communities. CampusRide allows students to search and book rides, drivers to offer rides, and administrators to manage users and driver approval requests.
 
-## 🚀 Quick Start (3 Steps)
+Built using **React, Spring Boot, Spring Cloud, MySQL, and Razorpay Test Mode**.
+
+---
+
+## 🚀 Quick Start
+
+### 1. Setup Database
 
 ```bash
-# 1. Setup Database
 cd database
 ./setup_database.sh
-
-# 2. Start All Services
-cd ..
-./start_services.sh
-
-# 3. Open in Browser
-# http://localhost:5173
 ```
 
-**Admin Login:** `admin@campusride.com` / `admin123`
+### 2. Start Backend Services
 
-📖 **Detailed Guide:** See [QUICK_START.md](QUICK_START.md)
+```bash
+cd ..
+./start_services.sh
+```
+
+### 3. Start Frontend
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### 4. Open Application
+
+```text
+http://localhost:5173
+```
+
+**Note:** Shell scripts (`.sh`) can be executed using Git Bash or WSL on Windows. Ensure Java, Maven, Node.js, and MySQL are installed and configured.
 
 ---
 
 ## ✨ Features
 
-### 👨‍🎓 For Students
-- Search and book rides
-- Request driver approval
+### 👨‍🎓 Student Features
+
+- Student registration and login
+- Search available rides
+- View ride details
+- Book available rides
 - View booking history
 - Profile management
+- Request driver access
+- Switch to Driver workspace after approval
+- View payment history
 
-### 🚗 For Drivers  
-- Create ride offerings
-- Register vehicles
-- Manage rides
-- Accept bookings
+### 🚗 Driver Features
 
-### 👨‍💼 For Admins
-- Approve/Reject driver requests
-- View platform statistics
-- User management
-- Dashboard analytics
+- Driver registration and login
+- Driver profile management
+- Vehicle registration
+- Create and manage ride offerings
+- Manage ride bookings
+- View payment history
+
+### 👨‍💼 Admin Features
+
+- Admin authentication
+- Dashboard statistics
+- View and manage users
+- Approve or reject driver requests
+- Monitor platform activity
+- View payment records
+
+### 💳 Payment Features
+
+- Razorpay Test Mode integration
+- Create payment orders
+- Razorpay Checkout integration
+- Server-side payment signature verification
+- Payment status management
+- Student, Driver, and Admin payment history
 
 ---
 
-## 🏗️ Architecture
+## 🏗️ System Architecture
 
-### Microservices
-- **Eureka Server** (8761) - Service Discovery
-- **API Gateway** (8080) - Request Routing
-- **Auth Service** (8081) - Authentication & Authorization
-- **User Service** (8082) - User, Driver, Vehicle Management
-- **Ride Service** (8083) - Ride Operations
-- **Booking Service** (8084) - Booking Management
+CampusRide follows a microservices architecture in which application responsibilities are divided into independent services.
+
+### Backend Microservices
+
+| Service         | Port | Responsibility                      |
+| --------------- | ---: | ----------------------------------- |
+| Eureka Server   | 8761 | Service Discovery                   |
+| API Gateway     | 8080 | Centralized API Routing             |
+| Auth Service    | 8081 | Authentication and Authorization    |
+| User Service    | 8082 | User, Driver and Vehicle Management |
+| Ride Service    | 8083 | Ride Management                     |
+| Booking Service | 8084 | Booking and Payment Management      |
 
 ### Frontend
-- **React + Vite** (5173) - Modern UI with Tailwind CSS
 
-### Database
-- **MySQL** - Relational database with 5 tables (users, rides, vehicles, driver_requests, bookings)
-
----
-
-## 📦 Tech Stack
-
-**Backend:**
-- Java 17
-- Spring Boot 4.1.0
-- Spring Cloud (Eureka, Gateway)
-- Spring Security + JWT
-- MySQL 8.0+
-- Maven
-
-**Frontend:**
-- React 18
+- React
 - Vite
 - React Router
 - Axios
+- Tailwind CSS
 - Lucide Icons
+
+### Database
+
+- MySQL
+- Relational database
+- Separate database tables for application entities and transactions
+
+---
+
+## 📦 Technology Stack
+
+### Backend
+
+- Java
+- Spring Boot
+- Spring Cloud
+- Spring Security
+- JWT Authentication
+- Spring Data JPA
+- Maven
+- MySQL
+
+### Frontend
+
+- React
+- Vite
+- JavaScript
+- React Router
+- Axios
+- Tailwind CSS
+- Lucide React
+
+### Payment Gateway
+
+- Razorpay Test Mode
+- Payment Order Creation
+- Payment Signature Verification
+
+### Development Tools
+
+- Visual Studio Code
+- IntelliJ IDEA
+- Postman
+- Git and GitHub
+- MySQL Workbench
+
+> Refer to the individual Maven `pom.xml` and frontend `package.json` files for the exact dependency versions.
 
 ---
 
 ## 📁 Project Structure
 
-```
+```text
 campusride/
+│
 ├── backend/
-│   ├── eureka-server/      # Service Registry (Port 8761)
-│   ├── api-gateway/        # API Gateway (Port 8080)
-│   ├── auth-service/       # Authentication (Port 8081)
-│   ├── user-service/       # Users & Drivers (Port 8082)
-│   ├── ride-service/       # Rides (Port 8083)
-│   └── booking-service/    # Bookings (Port 8084)
-├── frontend/               # React Application (Port 5173)
-├── database/               # Database setup & SQL files
-│   ├── setup_database.sh   # Automated database setup
-│   ├── SETUP_GUIDE.md      # Detailed database guide
-│   ├── campusride_backup_20260912.sql  # Full backup
-│   └── README.md           # Database documentation
-├── start_services.sh       # Start all services
-├── stop_services.sh        # Stop all services
-├── QUICK_START.md          # Complete setup guide
-└── README.md               # This file
+│   ├── eureka-server/
+│   ├── api-gateway/
+│   ├── auth-service/
+│   ├── user-service/
+│   ├── ride-service/
+│   └── booking-service/
+│
+├── database/
+│   ├── setup_database.sh
+│   ├── SETUP_GUIDE.md
+│   ├── README.md
+│   └── SQL files
+│
+├── docs/
+│
+├── frontend/
+│
+├── .gitignore
+├── README.md
+├── QUICK_START.md
+│
+├── API_QUICK_REFERENCE.txt
+├── PROJECT_LINKS.txt
+├── PROJECT_STRUCTURE.txt
+├── RESUME_DESCRIPTION.txt
+│
+├── CampusRide_Postman_Collection_FIXED.json
+├── CampusRide_Postman_Collection.json
+├── CampusRide_Working_Collection.json
+│
+├── POSTMAN_COLLECTION_GUIDE.txt
+├── HOW_TO_USE_POSTMAN_COLLECTION.txt
+├── FIXED_COLLECTION_CHANGES.txt
+│
+├── start_services.sh
+├── start_all_services.sh
+├── stop_services.sh
+└── stop_all_services.sh
 ```
 
 ---
 
-## 🔧 Development Setup
+## 🔐 Environment Configuration
 
-See [QUICK_START.md](QUICK_START.md) for complete setup instructions.
+CampusRide uses environment variables to configure database connections, authentication, and payment integration.
 
-### Prerequisites
-- Java 17+ ([Download](https://adoptium.net/))
-- Maven 3.8+ (`brew install maven`)
-- Node.js 18+ ([Download](https://nodejs.org/))
-- MySQL 8.0+ (`brew install mysql`)
+Configure the required environment variables in the appropriate `.env` files or your local environment.
 
-### Environment Variables
+| Variable                 | Description               |
+| ------------------------ | ------------------------- |
+| `DB_USERNAME`            | MySQL username            |
+| `DB_PASSWORD`            | MySQL password            |
+| `JWT_SECRET`             | JWT signing secret        |
+| `MAIL_USERNAME`          | Email account username    |
+| `MAIL_PASSWORD`          | Email account password    |
+| Razorpay Test Key ID     | Razorpay Test Mode Key ID |
+| Razorpay Test Key Secret | Razorpay Test Mode secret |
 
-The following environment variables are automatically configured in `.env` files, but you can customize them if needed:
+**Important Security Notes:**
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| DB_USERNAME | MySQL Username | root |
-| DB_PASSWORD | MySQL Password | (empty) |
-| JWT_SECRET | JWT signing secret | (pre-configured) |
+- Never upload `.env` files containing credentials to GitHub.
+- Keep database passwords and JWT secrets private.
+- Do not expose Razorpay secret keys in frontend code.
+- Use Razorpay Test Mode credentials for testing.
+- Configure your own environment variables before starting the application.
 
 ---
 
 ## 🌐 Service URLs
 
-| Service | URL | Purpose |
-|---------|-----|---------|
-| **Frontend** | http://localhost:5173 | Main application UI |
-| **Eureka Dashboard** | http://localhost:8761 | Service registry monitoring |
-| **API Gateway** | http://localhost:8080 | Routes requests to microservices |
-| **Auth Service** | http://localhost:8081 | Login/Register APIs |
-| **User Service** | http://localhost:8082 | User/Driver/Vehicle APIs |
-| **Ride Service** | http://localhost:8083 | Ride management APIs |
-| **Booking Service** | http://localhost:8084 | Booking APIs |
+| Service          | URL                                            |
+| ---------------- | ---------------------------------------------- |
+| Frontend         | [http://localhost:5173](http://localhost:5173) |
+| Eureka Dashboard | [http://localhost:8761](http://localhost:8761) |
+| API Gateway      | [http://localhost:8080](http://localhost:8080) |
+| Auth Service     | [http://localhost:8081](http://localhost:8081) |
+| User Service     | [http://localhost:8082](http://localhost:8082) |
+| Ride Service     | [http://localhost:8083](http://localhost:8083) |
+| Booking Service  | [http://localhost:8084](http://localhost:8084) |
 
 ---
 
-## 🔐 Default Credentials
+## 🔄 Key Application Workflows
 
-### Admin Account
-```
-Email: admin@campusride.com
-Password: admin123
-```
+### 1. Student Registration and Authentication
 
-### Test User (Student)
-```
-Email: testadmin@test.com
-Password: admin123
-```
+1. Student registers with the application.
+2. Student logs in using credentials.
+3. Backend authenticates the user.
+4. JWT is used for authenticated API requests.
+5. Student accesses the Student Dashboard.
+
+### 2. Driver Approval Workflow
+
+1. Student submits a driver access request.
+2. Admin reviews the request.
+3. Admin approves or rejects the request.
+4. Approved students can switch to the Driver workspace.
+5. Driver registers a vehicle.
+6. Driver can create ride offerings.
+
+### 3. Ride Booking Workflow
+
+1. Student searches available rides.
+2. Student views ride details.
+3. Student submits a booking request.
+4. Booking is managed through the Booking Service.
+5. Student can view booking details and status.
+6. Driver manages the ride and associated bookings.
+
+### 4. Payment Workflow
+
+1. Student initiates payment for a booking.
+2. Booking Service creates a Razorpay payment order.
+3. Razorpay Checkout handles the test payment.
+4. Backend verifies the payment signature.
+5. Payment status is updated.
+6. Payment history is available to the relevant Student, Driver, and Admin.
+
+### 5. Admin Management Workflow
+
+1. Admin logs into the Admin Dashboard.
+2. Admin views dashboard statistics.
+3. Admin manages users and driver requests.
+4. Admin approves or rejects driver applications.
+5. Admin monitors payment records and platform activity.
 
 ---
 
-## 🎯 Key Workflows
+## 💳 Razorpay Test Mode
 
-### 1. Driver Approval Flow
-1. Student registers and requests driver access
-2. Admin reviews request in admin dashboard
-3. Admin approves/rejects the request
-4. Approved user gains driver privileges
-5. Driver registers vehicle
-6. Driver creates ride offerings
+CampusRide integrates Razorpay Test Mode for payment processing.
 
-### 2. Ride Booking Flow
-1. Passenger searches available rides
-2. Passenger books a ride
-3. Ride status changes to "ACCEPTED"
-4. Passenger sees driver's vehicle details
-5. Driver manages the ride (start/complete)
+Implemented payment capabilities include:
 
-### 3. Admin Management
-1. Login as admin
-2. View driver request statistics
-3. Filter requests by status
-4. Approve/Reject with confirmation
-5. Monitor platform activity
+- Payment order creation
+- Razorpay Checkout
+- Server-side HMAC-SHA256 signature verification
+- Payment status tracking
+- Payment history for Students, Drivers, and Admins
+
+**Important:** This project uses Razorpay Test Mode. It is intended for testing and demonstration, not for processing real payments.
 
 ---
 
 ## 📚 Documentation
 
-- **[Quick Start Guide](QUICK_START.md)** - Complete setup and usage instructions
-- **[Database Setup Guide](database/SETUP_GUIDE.md)** - Database configuration details
-- **[Database README](database/README.md)** - Database structure and import instructions
+The repository includes additional documentation to help developers understand and test the project.
+
+| Documentation                                   | Description                     |
+| ----------------------------------------------- | ------------------------------- |
+| [Quick Start Guide](QUICK_START.md)             | Application setup and execution |
+| [Database Setup Guide](database/SETUP_GUIDE.md) | Database configuration          |
+| [Database README](database/README.md)           | Database documentation          |
+| `API_QUICK_REFERENCE.txt`                       | API reference                   |
+| `PROJECT_STRUCTURE.txt`                         | Project structure               |
+| `POSTMAN_COLLECTION_GUIDE.txt`                  | Postman collection guide        |
+| `HOW_TO_USE_POSTMAN_COLLECTION.txt`             | Instructions for API testing    |
+| `PROJECT_LINKS.txt`                             | Project-related links           |
 
 ---
 
-## 🐛 Troubleshooting
+## 🧪 API Testing with Postman
 
-### Services Won't Start
+Postman collections are provided for testing CampusRide APIs.
+
+Available collections:
+
+- `CampusRide_Postman_Collection_FIXED.json`
+- `CampusRide_Postman_Collection.json`
+- `CampusRide_Working_Collection.json`
+
+### How to Test
+
+1. Open Postman.
+2. Import the required JSON collection.
+3. Start the required backend services.
+4. Configure the required environment variables and API base URL.
+5. Execute API requests and verify responses.
+
+Refer to `POSTMAN_COLLECTION_GUIDE.txt` for detailed instructions.
+
+---
+
+## 🛠️ Development Setup
+
+### Prerequisites
+
+Install the following software:
+
+- Java Development Kit (JDK)
+- Apache Maven
+- Node.js and npm
+- MySQL Server
+- Git
+- Postman (for API testing)
+
+Use the versions compatible with the backend Maven configuration and frontend package configuration.
+
+### Clone Repository
+
 ```bash
-# Check if ports are in use
-lsof -i :8761,8080,8081,8082,8083,8084,5173
+git clone https://github.com/nikunj524/campusride.git
 
-# Kill processes on specific port
-kill -9 $(lsof -t -i:PORT)
+cd campusride
 ```
 
-### Database Connection Error
+### Configure Database
+
 ```bash
-# Verify MySQL is running
-brew services list  # macOS
-sudo service mysql status  # Linux
-
-# Re-run database setup
-cd database && ./setup_database.sh
-```
-
-### Can't Login
-```bash
-# Check if admin user exists
-mysql -u root -p campusride -e "SELECT email, role FROM users WHERE role='ADMIN';"
-
-# If not, re-import database
 cd database
-mysql -u root -p campusride < campusride_backup_20260912.sql
+./setup_database.sh
 ```
 
-### Frontend Not Loading
-- Clear browser cache and reload
-- Check if all backend services are UP on Eureka: http://localhost:8761
-- Check browser console for errors (F12)
-- Verify API Gateway is running: `curl http://localhost:8080/actuator/health`
+Configure your database credentials before starting the services.
 
-**More help:** See [QUICK_START.md](QUICK_START.md) troubleshooting section
+### Start Backend
+
+```bash
+cd ..
+./start_services.sh
+```
+
+### Start Frontend
+
+Open a new terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
 ---
 
 ## 🛑 Stop Services
 
+To stop running services, use:
+
 ```bash
 ./stop_services.sh
 ```
 
-This will gracefully stop all running services.
-
 ---
 
-## 🔄 Database Reset
+## 🔒 Security
 
-To start with a fresh database:
+CampusRide implements several security mechanisms:
 
-```bash
-cd database
-mysql -u root -p << EOF
-DROP DATABASE IF EXISTS campusride;
-CREATE DATABASE campusride CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-EOF
-mysql -u root -p campusride < campusride_backup_20260912.sql
-```
+- JWT-based authentication
+- Spring Security
+- BCrypt password hashing
+- Role-based access control
+- Protected backend APIs
+- CORS configuration
+- Secure password reset using email OTP
+- Payment signature verification
+- Environment-based secret configuration
 
----
+Supported application roles:
 
-## 📊 Database Schema
-
-### Tables
-
-1. **users** - User accounts (students, drivers, admins)
-2. **rides** - Ride offerings and requests
-3. **vehicles** - Vehicle registrations for drivers
-4. **driver_requests** - Driver approval workflow
-5. **bookings** - Ride booking records
-
-See [database/SETUP_GUIDE.md](database/SETUP_GUIDE.md) for detailed schema.
+- `STUDENT`
+- `DRIVER`
+- `ADMIN`
 
 ---
 
 ## 🚦 Running Individual Services
 
+Each backend microservice can also be started independently.
+
 ```bash
 # Eureka Server
-cd backend/eureka-server && mvn spring-boot:run
+cd backend/eureka-server
+mvn spring-boot:run
+```
 
-# Auth Service
-cd backend/auth-service && mvn spring-boot:run
-
-# User Service
-cd backend/user-service && mvn spring-boot:run
-
-# Ride Service
-cd backend/ride-service && mvn spring-boot:run
-
-# Booking Service
-cd backend/booking-service && mvn spring-boot:run
-
+```bash
 # API Gateway
-cd backend/api-gateway && mvn spring-boot:run
+cd backend/api-gateway
+mvn spring-boot:run
+```
 
+```bash
+# Auth Service
+cd backend/auth-service
+mvn spring-boot:run
+```
+
+```bash
+# User Service
+cd backend/user-service
+mvn spring-boot:run
+```
+
+```bash
+# Ride Service
+cd backend/ride-service
+mvn spring-boot:run
+```
+
+```bash
+# Booking Service
+cd backend/booking-service
+mvn spring-boot:run
+```
+
+```bash
 # Frontend
-cd frontend && npm run dev
+cd frontend
+npm run dev
 ```
 
 ---
 
 ## 🏗️ Build for Production
 
-```bash
-# Build all backend services
-cd backend/eureka-server && mvn clean package
-cd ../api-gateway && mvn clean package
-cd ../auth-service && mvn clean package
-cd ../user-service && mvn clean package
-cd ../ride-service && mvn clean package
-cd ../booking-service && mvn clean package
+### Build Backend Services
 
-# Build frontend
-cd ../../frontend && npm run build
-```
-
-JAR files will be in `target/` folders, frontend build in `frontend/dist/`
-
----
-
-## ✅ Health Check
-
-Verify all services are running:
+Run the following command inside each backend service directory:
 
 ```bash
-curl http://localhost:8761  # Eureka
-curl http://localhost:8081/actuator/health  # Auth
-curl http://localhost:8082/actuator/health  # User
-curl http://localhost:8083/actuator/health  # Ride
-curl http://localhost:8084/actuator/health  # Booking
-curl http://localhost:8080/actuator/health  # Gateway
-curl http://localhost:5173  # Frontend
+mvn clean package
 ```
 
----
+### Build Frontend
 
-## 📝 Testing the Application
+```bash
+cd frontend
+npm install
+npm run build
+```
 
-### 1. Test Admin Features
-1. Login: `admin@campusride.com` / `admin123`
-2. Navigate to "Driver Requests"
-3. View statistics dashboard
-4. Approve/Reject pending requests
-
-### 2. Test Driver Features
-1. Register new student account
-2. Click "Switch to Driver"
-3. Wait for admin approval (or approve via admin panel)
-4. Register vehicle in Driver Dashboard
-5. Create ride offering
-
-### 3. Test Passenger Features
-1. Login as student
-2. Search available rides
-3. Book a ride
-4. View ride details with driver vehicle info
-
----
-
-## 🔒 Security
-
-- JWT-based authentication
-- BCrypt password hashing
-- CORS configuration
-- Role-based access control (STUDENT, DRIVER, ADMIN)
-- Secure password reset flow
+The generated backend JAR files are available in their respective `target/` directories. The frontend production build is generated in `frontend/dist/`.
 
 ---
 
 ## 🌟 Future Enhancements
 
+Potential future improvements include:
+
 - [ ] Real-time ride tracking
 - [ ] In-app messaging
-- [ ] Payment integration
-- [ ] Rating system
-- [ ] Email notifications
-- [ ] Mobile app (React Native)
+- [ ] Rating and review system
+- [ ] Additional notification features
+- [ ] Mobile application using React Native
 
 ---
 
 ## 📄 License
 
-MIT License - feel free to use this project for learning or commercial purposes.
+MIT License.
 
 ---
 
 ## 👨‍💻 Developer
 
-**Hardik Makwana**
+**Nikunj Mevada**
+
+MCA Student | MERN Stack Developer | Full Stack Developer
 
 ---
 
-## 🎉 Quick Start Summary
-
-```bash
-# Complete setup in 3 commands
-cd database && ./setup_database.sh
-cd .. && ./start_services.sh
-# Open http://localhost:5173 and login!
-```
-
-**Happy Coding! 🚀**
+**CampusRide – Connecting Students Through Shared Rides. 🚗**
