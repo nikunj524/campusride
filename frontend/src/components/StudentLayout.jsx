@@ -3,13 +3,13 @@ import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import {
   Bike,
   CalendarDays,
+  CreditCard,
   CircleHelp,
   Clock,
   LayoutDashboard,
   LogOut,
   Menu,
   Search,
-  Settings,
   Shuffle,
   UserRound,
   X,
@@ -18,10 +18,13 @@ import {
 import useAuth from '../hooks/useAuth'
 import ConfirmDialog from './ConfirmDialog'
 
+const KNOWN_DRIVER_REQUEST_STATUSES = new Set(['APPROVED', 'PENDING', 'NONE', 'REJECTED'])
+
 const navigation = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { label: 'Find Rides', to: '/rides/find', icon: Search },
   { label: 'My Bookings', to: '/rides/my', icon: CalendarDays },
+  { label: 'My Payments', to: '/payments', icon: CreditCard },
   { label: 'Profile', to: '/profile', icon: UserRound },
 ]
 
@@ -77,10 +80,16 @@ function StudentSidebar({ isOpen, onNavigate }) {
             'Authorization': `Bearer ${localStorage.getItem('campusride_token')}`
           }
         })
+        if (!response.ok) {
+          throw new Error('Unable to load driver application status')
+        }
         const data = await response.json()
-        setDriverRequestStatus(data?.status || null)
+        if (!KNOWN_DRIVER_REQUEST_STATUSES.has(data?.status)) {
+          throw new Error('Unknown driver application status')
+        }
+        setDriverRequestStatus(data.status)
       } catch {
-        setDriverRequestStatus(null)
+        setDriverRequestStatus('ERROR')
       }
     }
 
@@ -116,10 +125,16 @@ function StudentSidebar({ isOpen, onNavigate }) {
               'Authorization': `Bearer ${localStorage.getItem('campusride_token')}`
             }
           })
+          if (!response.ok) {
+            throw new Error('Unable to load driver application status')
+          }
           const data = await response.json()
-          setDriverRequestStatus(data?.status || null)
+          if (!KNOWN_DRIVER_REQUEST_STATUSES.has(data?.status)) {
+            throw new Error('Unknown driver application status')
+          }
+          setDriverRequestStatus(data.status)
         } catch {
-          setDriverRequestStatus(null)
+          setDriverRequestStatus('ERROR')
         }
       }
       checkStatus()
@@ -140,10 +155,11 @@ function StudentSidebar({ isOpen, onNavigate }) {
     } else if (driverRequestStatus === 'PENDING') {
       alert('Your driver request is pending admin approval. Please wait for confirmation.')
     } else if (driverRequestStatus === 'REJECTED') {
-      alert('Your previous driver request was rejected. Please contact support for more information.')
-    } else {
-      // No request exists, show become driver modal/page
       navigate('/become-driver')
+    } else if (driverRequestStatus === 'NONE') {
+      navigate('/become-driver')
+    } else {
+      alert('Unable to check your driver application status. Please try again.')
     }
   }
 
@@ -165,6 +181,7 @@ function StudentSidebar({ isOpen, onNavigate }) {
     if (driverRequestStatus === 'PENDING') return 'Request Pending'
     if (driverRequestStatus === 'APPROVED') return 'Switch to Driver'
     if (driverRequestStatus === 'REJECTED') return 'Request Rejected'
+    if (driverRequestStatus === 'ERROR') return 'Status Unavailable'
     return 'Become a Driver'
   }
 
@@ -190,15 +207,17 @@ function StudentSidebar({ isOpen, onNavigate }) {
       <button
         className="sidebar-link"
         onClick={handleSwitchToDriver}
-        disabled={isSwitching || driverRequestStatus === 'REJECTED'}
+        disabled={isSwitching || driverRequestStatus === 'ERROR' || driverRequestStatus === null}
         type="button"
         title={
           driverRequestStatus === 'PENDING'
             ? 'Your request is pending approval'
             : driverRequestStatus === 'REJECTED'
-              ? 'Your request was rejected. Contact support.'
+              ? 'Apply again to become a driver'
               : driverRequestStatus === 'APPROVED'
                 ? 'Switch to driver mode'
+              : driverRequestStatus === 'ERROR' || driverRequestStatus === null
+                ? 'Driver application status is unavailable'
                 : 'Apply to become a driver'
         }
       >
@@ -206,7 +225,6 @@ function StudentSidebar({ isOpen, onNavigate }) {
         {getButtonText()}
       </button>
       <div className="sidebar-bottom">
-        <button className="sidebar-link sidebar-placeholder" title="Settings will be available soon" type="button"><Settings size={18} />Settings</button>
         <button className="sidebar-link" onClick={handleLogout} type="button"><LogOut size={18} />Logout</button>
         <div className="sidebar-help"><CircleHelp size={19} /><div><strong>Need help?</strong><span>Contact support</span></div></div>
       </div>

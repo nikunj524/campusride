@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -11,10 +11,18 @@ import {
 } from 'lucide-react'
 import useAuth from '../hooks/useAuth'
 
+const APPLICABLE_STATUSES = new Set(['NONE', 'REJECTED'])
+const KNOWN_DRIVER_REQUEST_STATUSES = new Set(['APPROVED', 'PENDING', ...APPLICABLE_STATUSES])
+
 function BecomeDriverPage() {
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, switchWorkspace } = useAuth()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSwitching, setIsSwitching] = useState(false)
+  const [isStatusLoading, setIsStatusLoading] = useState(true)
+  const [driverRequestStatus, setDriverRequestStatus] = useState(null)
+  const [statusError, setStatusError] = useState(false)
+  const [statusRefreshKey, setStatusRefreshKey] = useState(0)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
 
@@ -24,12 +32,54 @@ function BecomeDriverPage() {
     STUDENT: '/dashboard',
   }
 
+  useEffect(() => {
+    if (user?.role !== 'STUDENT') {
+      setIsStatusLoading(false)
+      return undefined
+    }
+
+    let isActive = true
+
+    const loadDriverRequestStatus = async () => {
+      try {
+        const response = await fetch('http://localhost:8082/api/driver-requests/my-status', {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem('campusride_token')}`,
+          },
+        })
+        if (!response.ok) {
+          throw new Error('Unable to load driver application status')
+        }
+        const data = await response.json()
+        if (!KNOWN_DRIVER_REQUEST_STATUSES.has(data?.status)) {
+          throw new Error('Unknown driver application status')
+        }
+        if (isActive) {
+          setDriverRequestStatus(data.status)
+          setStatusError(false)
+        }
+      } catch {
+        if (isActive) {
+          setDriverRequestStatus(null)
+          setStatusError(true)
+        }
+      } finally {
+        if (isActive) setIsStatusLoading(false)
+      }
+    }
+
+    loadDriverRequestStatus()
+    return () => { isActive = false }
+  }, [user?.role, statusRefreshKey])
+
   if (user?.role !== 'STUDENT') {
     return <Navigate to={dashboardByRole[user?.role] || '/login'} replace />
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (isSubmitting || !APPLICABLE_STATUSES.has(driverRequestStatus)) return
+
     setError('')
     setIsSubmitting(true)
 
@@ -53,6 +103,87 @@ function BecomeDriverPage() {
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const handleSwitchToDriver = async () => {
+    setError('')
+    setIsSwitching(true)
+
+    try {
+      await switchWorkspace('DRIVER')
+      navigate('/driver/dashboard')
+    } catch {
+      setError('Failed to switch to driver mode. Please try again.')
+    } finally {
+      setIsSwitching(false)
+    }
+  }
+
+  if (isStatusLoading) {
+    return (
+      <section className="grid min-h-[300px] place-items-center bg-[#f6f9ff] px-1 py-1 sm:px-2 sm:py-2">
+        <p className="text-sm font-medium text-[#647590]">Checking your driver application status...</p>
+      </section>
+    )
+  }
+
+  if (driverRequestStatus === 'APPROVED') {
+    return (
+      <section className="bg-[#f6f9ff] px-1 py-1 sm:px-2 sm:py-2">
+        <div className="mx-auto max-w-[720px]">
+          <div className="flex flex-col items-center rounded-2xl border border-green-200 bg-white px-8 py-12 text-center">
+            <div className="flex size-16 items-center justify-center rounded-full bg-green-100">
+              <CheckCircle2 className="text-green-600" size={32} />
+            </div>
+            <h2 className="mt-4 text-xl font-bold text-[#12214a]">Driver Application Approved</h2>
+            <p className="mt-2 max-w-md text-sm text-[#647590]">
+              Your driver application has already been approved. Switch to Driver mode to manage your rides and vehicle.
+            </p>
+            {error && (
+              <div className="mt-5 w-full max-w-md rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                {error}
+              </div>
+            )}
+            <button
+              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#164bc7] disabled:opacity-60"
+              disabled={isSwitching}
+              onClick={handleSwitchToDriver}
+              type="button"
+            >
+              <Car size={16} />
+              {isSwitching ? 'Switching...' : 'Switch to Driver'}
+            </button>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  if (driverRequestStatus === 'PENDING') {
+    return (
+      <section className="bg-[#f6f9ff] px-1 py-1 sm:px-2 sm:py-2">
+        <div className="mx-auto max-w-[720px]">
+          <div className="flex flex-col items-center rounded-2xl border border-blue-200 bg-white px-8 py-12 text-center">
+            <h2 className="text-xl font-bold text-[#12214a]">Driver Application Pending</h2>
+            <p className="mt-2 max-w-md text-sm text-[#647590]">Your application is awaiting admin approval. You cannot submit another application while it is pending.</p>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  if (statusError) {
+    return (
+      <section className="bg-[#f6f9ff] px-1 py-1 sm:px-2 sm:py-2">
+        <div className="mx-auto max-w-[720px]">
+          <div className="flex flex-col items-center rounded-2xl border border-red-200 bg-white px-8 py-12 text-center">
+            <h2 className="text-xl font-bold text-[#12214a]">Unable to Check Driver Application Status</h2>
+            <p className="mt-2 max-w-md text-sm text-[#647590]">Please retry before submitting an application.</p>
+            <button className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#164bc7]" onClick={() => setStatusRefreshKey((key) => key + 1)} type="button">Retry</button>
+          </div>
+        </div>
+      </section>
+    )
   }
 
   if (success) {

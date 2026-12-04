@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/driver-requests").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/driver-requests/me").authenticated()
                         .requestMatchers("/api/admin/driver-requests/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/settings/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/vehicles/**").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.GET, "/api/vehicles/**").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.PUT, "/api/vehicles/**").hasRole("DRIVER")

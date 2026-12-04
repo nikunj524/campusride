@@ -4,13 +4,13 @@ import {
   Bell,
   Bike,
   CalendarDays,
+  CreditCard,
   CarFront,
   CircleHelp,
   LayoutDashboard,
   LogOut,
   Menu,
   Search,
-  Settings,
   Shuffle,
   UserRound,
   X,
@@ -24,6 +24,7 @@ const navigation = [
   { label: 'My Rides', to: '/driver/rides/my', icon: CalendarDays },
   { label: 'Vehicle', to: '/driver/vehicles', icon: CarFront },
   { label: 'Profile', to: '/driver/profile', icon: UserRound },
+  { label: 'Payment Details', to: '/driver/payments', icon: CreditCard },
 ]
 
 function DriverLayout() {
@@ -111,9 +112,8 @@ function DriverSidebar({ isOpen, onNavigate }) {
         <Shuffle size={18} />
         {isSwitching ? 'Switching...' : 'Switch to Student'}
       </button>
-      <NavLink className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`} onClick={onNavigate} to="/driver/vehicles"><CarFront size={18} />Manage Vehicle</NavLink>
+      {/* <NavLink className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`} onClick={onNavigate} to="/driver/vehicles"><CarFront size={18} />Manage Vehicle</NavLink> */}
       <div className="sidebar-bottom">
-        <button className="sidebar-link sidebar-placeholder" title="Settings will be available soon" type="button"><Settings size={18} />Settings</button>
         <button className="sidebar-link" onClick={handleLogout} type="button"><LogOut size={18} />Logout</button>
         <div className="sidebar-help"><CircleHelp size={19} /><div><strong>Need help?</strong><span>Contact support</span></div></div>
       </div>

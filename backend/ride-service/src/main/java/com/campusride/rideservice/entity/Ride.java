@@ -84,6 +84,15 @@ public class Ride {
         this.status = RideStatus.ACCEPTED;
     }
 
+    public void confirmBooking(Long passengerId) {
+        acceptRide(passengerId);
+    }
+
+    public void reopenAfterBookingCancellation() {
+        this.passengerId = null;
+        this.status = RideStatus.PENDING;
+    }
+
     public void initializeCapacity(Integer totalSeats) {
         if (totalSeats == null || totalSeats < 0) {
             throw new IllegalArgumentException("Total seats must be zero or greater");

@@ -2,6 +2,7 @@ package com.campusride.rideservice.service.impl;
 
 import com.campusride.rideservice.dto.CreateRideRequest;
 import com.campusride.rideservice.dto.RideResponse;
+import com.campusride.rideservice.dto.RideSummary;
 import com.campusride.rideservice.dto.SearchRideRequest;
 import com.campusride.rideservice.entity.Ride;
 import com.campusride.rideservice.enums.RideStatus;
@@ -74,6 +75,22 @@ public class RideServiceImpl implements RideService {
             throw new AccessDeniedException("You do not have access to this ride");
         }
         return toResponse(ride);
+    }
+
+    @Override
+    public RideSummary getBookingRideSummary(Long rideId, AuthenticatedUser currentUser) {
+        requireRole(currentUser, "BOOKING_SERVICE");
+        Ride ride = findRide(rideId);
+        com.campusride.rideservice.dto.VehicleInfo vehicleInfo = ride.getDriverId() == null
+                ? null : userServiceClient.getDriverVehicle(ride.getDriverId());
+        return new RideSummary(
+                ride.getId(), ride.getDriverId(), ride.getSource(), ride.getDestination(), ride.getDepartureTime(),
+                ride.getStatus().name(), ride.getPricePerSeat(), ride.getAvailableSeats(), ride.getNotes(),
+                vehicleInfo == null ? null : vehicleInfo.vehicleNumber(),
+                vehicleInfo == null ? null : vehicleInfo.vehicleType(),
+                vehicleInfo == null ? null : vehicleInfo.vehicleModel(),
+                vehicleInfo == null ? null : vehicleInfo.vehicleColor(),
+                vehicleInfo == null ? null : vehicleInfo.totalSeats());
     }
 
     @Override
@@ -161,6 +178,20 @@ public class RideServiceImpl implements RideService {
 
     @Override
     @Transactional
+    public void confirmBookingReservation(
+            Long rideId, Long bookingId, Long passengerId, Integer seats, AuthenticatedUser currentUser) {
+        requireRole(currentUser, "DRIVER");
+        Ride ride = findRideForCapacityUpdate(rideId);
+        requireMatchingUserId(ride.getDriverId(), currentUser.userId());
+        if (ride.getStatus() != RideStatus.PENDING) {
+            throw new InvalidRideStatusException("Ride is no longer available for booking confirmation");
+        }
+        reserveBookingSeats(rideId, bookingId, passengerId, seats, currentUser);
+        ride.confirmBooking(passengerId);
+    }
+
+    @Override
+    @Transactional
     public void reserveBookingSeats(
             Long rideId, Long bookingId, Long passengerId, Integer seats, AuthenticatedUser currentUser) {
         requireRole(currentUser, "DRIVER");
@@ -205,6 +236,9 @@ public class RideServiceImpl implements RideService {
         }
         ride.releaseSeats(reservation.getSeats());
         reservation.release();
+        if (ride.getStatus() == RideStatus.ACCEPTED && reservation.getPassengerId().equals(ride.getPassengerId())) {
+            ride.reopenAfterBookingCancellation();
+        }
     }
 
     @Override
@@ -283,7 +317,10 @@ public class RideServiceImpl implements RideService {
     }
 
     private boolean isRideParticipant(Ride ride, Long userId) {
-        return ride.getDriverId().equals(userId) || userId.equals(ride.getPassengerId());
+        return ride.getDriverId().equals(userId)
+                || userId.equals(ride.getPassengerId())
+                || reservationRepository.existsByRideIdAndPassengerIdAndStatus(
+                        ride.getId(), userId, com.campusride.rideservice.enums.ReservationStatus.ACTIVE);
     }
 
     private boolean isAdmin(AuthenticatedUser currentUser) {
@@ -332,10 +369,21 @@ public class RideServiceImpl implements RideService {
                 ride.getAvailableSeats(),
                 ride.getPricePerSeat(),
                 ride.getStatus(),
+                displayStatus(ride),
                 ride.getNotes(),
                 ride.getCreatedAt(),
                 vehicleInfo
         );
+    }
+
+    private String displayStatus(Ride ride) {
+        if (ride.getStatus() != RideStatus.CANCELLED
+                && ride.getStatus() != RideStatus.COMPLETED
+                && ride.getDepartureTime() != null
+                && ride.getDepartureTime().isBefore(LocalDateTime.now())) {
+            return "EXPIRED";
+        }
+        return ride.getStatus().name();
     }
 
     private void validateSearch(SearchRideRequest request) {
@@ -355,7 +403,8 @@ public class RideServiceImpl implements RideService {
     }
 
     private boolean isSearchAvailable(Ride ride, SearchRideRequest request) {
-        if (!ride.hasCompleteAndConsistentCapacity() || ride.requiresCapacityReview() || ride.getAvailableSeats() < 1) {
+        if (ride.getDepartureTime() == null || !ride.getDepartureTime().isAfter(LocalDateTime.now())
+                || !ride.hasCompleteAndConsistentCapacity() || ride.requiresCapacityReview() || ride.getAvailableSeats() < 1) {
             return false;
         }
         return request.minimumAvailableSeats() == null || ride.getAvailableSeats() >= request.minimumAvailableSeats();

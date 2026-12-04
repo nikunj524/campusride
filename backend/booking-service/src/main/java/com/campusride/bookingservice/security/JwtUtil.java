@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.time.Instant;
 
 @Component
 public class JwtUtil {
@@ -31,6 +32,22 @@ public class JwtUtil {
 
     public boolean isTokenValid(String token, AuthenticatedUser user) {
         return user.email().equals(parseClaims(token).getSubject()) && !isTokenExpired(token);
+    }
+
+    /**
+     * Creates a short-lived identity used solely by Booking Service to request
+     * the restricted ride-summary endpoint.  It is not a user or admin token.
+     */
+    public String createBookingServiceToken() {
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .subject("booking-service")
+                .claim("userId", 0L)
+                .claim("activeRole", "BOOKING_SERVICE")
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusSeconds(60)))
+                .signWith(signingKey)
+                .compact();
     }
 
     private boolean isTokenExpired(String token) {

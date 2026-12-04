@@ -1,77 +1,131 @@
-import { useCallback, useEffect, useState } from 'react'
-import axios from 'axios'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Bell,
   CheckCircle2,
   Database,
   Globe,
+  LoaderCircle,
   Lock,
   Save,
   Shield,
   Users,
   AlertCircle,
 } from 'lucide-react'
+import { userApi } from '../api/client'
+
+const DEFAULT_SETTINGS = {
+  siteName: 'CampusRide',
+  supportEmail: 'support@campusride.com',
+  supportPhone: '+91 9999999999',
+  requireDriverApproval: true,
+  allowRegistration: true,
+  maxRidesPerDay: 10,
+  minDriverRating: 4.0,
+  maxPassengersPerRide: 4,
+  enableEmailNotifications: true,
+  enableSmsNotifications: false,
+  autoApproveDrivers: false,
+}
+
+function getApiError(error, fallback) {
+  return error.response?.data?.message || error.message || fallback
+}
+
+function isSettingsResponse(data) {
+  return data
+    && typeof data === 'object'
+    && !Array.isArray(data)
+    && Object.keys(DEFAULT_SETTINGS).every((key) => Object.hasOwn(data, key))
+}
 
 function AdminSettings() {
-  const [settings, setSettings] = useState({
-    siteName: 'CampusRide',
-    supportEmail: 'support@campusride.com',
-    supportPhone: '+91 9999999999',
-    requireDriverApproval: true,
-    allowRegistration: true,
-    maxRidesPerDay: 10,
-    minDriverRating: 4.0,
-    maxPassengersPerRide: 4,
-    enableEmailNotifications: true,
-    enableSmsNotifications: false,
-    autoApproveDrivers: false,
-  })
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [success, setSuccess] = useState('')
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isResetting, setIsResetting] = useState(false)
+  const hasLoaded = useRef(false)
 
-  const fetchSettings = useCallback(async () => {
+  const fetchSettings = useCallback(async ({ showResetFeedback = false } = {}) => {
+    setIsLoading(!showResetFeedback)
+    setIsResetting(showResetFeedback)
+    setError('')
+    if (showResetFeedback) setSuccess('')
+
     try {
-      const token = localStorage.getItem('token')
-      const response = await axios.get('http://localhost:8080/api/admin/settings', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      if (response.data) {
-        setSettings(response.data)
+      const { data } = await userApi.get('/api/admin/settings')
+      if (!isSettingsResponse(data)) {
+        throw new Error('The settings service returned an invalid response.')
       }
-    } catch {
-      console.log('Using default settings')
+
+      setSettings(data)
+      if (showResetFeedback) setSuccess('Settings reset to the saved values.')
+    } catch (requestError) {
+      setError(getApiError(requestError, 'Failed to load settings. Please try again.'))
+    } finally {
+      setIsLoading(false)
+      setIsResetting(false)
     }
   }, [])
 
   useEffect(() => {
-    queueMicrotask(() => {
-      fetchSettings()
-    })
+    if (hasLoaded.current) return
+    hasLoaded.current = true
+    fetchSettings()
   }, [fetchSettings])
 
   const handleSave = async (e) => {
     e.preventDefault()
-    setLoading(true)
+    setIsSaving(true)
     setError('')
     setSuccess('')
 
     try {
-      const token = localStorage.getItem('token')
-      await axios.put('http://localhost:8080/api/admin/settings', settings, {
-        headers: { 
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      })
+      const { data } = await userApi.put('/api/admin/settings', settings)
+      if (!isSettingsResponse(data)) {
+        throw new Error('The settings service returned an invalid response.')
+      }
+
+      setSettings(data)
       setSuccess('Settings saved successfully!')
       setTimeout(() => setSuccess(''), 3000)
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save settings')
+    } catch (requestError) {
+      setError(getApiError(requestError, 'Failed to save settings.'))
       setTimeout(() => setError(''), 5000)
     } finally {
-      setLoading(false)
+      setIsSaving(false)
     }
+  }
+
+  if (isLoading) {
+    return (
+      <section className="grid min-h-[400px] place-items-center">
+        <div className="flex flex-col items-center gap-3">
+          <LoaderCircle className="animate-spin text-[#2563eb]" size={32} />
+          <p className="text-sm font-medium text-[#53637f]">Loading settings...</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (error) {
+    return (
+      <section className="bg-gradient-to-br from-slate-50 to-blue-50 px-1 py-1 sm:px-2 sm:py-2">
+        <div className="mx-auto max-w-[900px]">
+          <div className="rounded-2xl border border-red-100 bg-red-50 px-5 py-6 text-center shadow-sm">
+            <p className="text-sm font-semibold text-red-700">{error}</p>
+            <button
+              className="mt-4 rounded-lg bg-[#2563eb] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#164bc7]"
+              onClick={fetchSettings}
+              type="button"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -261,17 +315,18 @@ function AdminSettings() {
             <button
               className="rounded-lg border-2 border-slate-300 bg-white px-6 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
               type="button"
-              onClick={fetchSettings}
+              onClick={() => fetchSettings({ showResetFeedback: true })}
+              disabled={isResetting || isSaving}
             >
-              Reset
+              {isResetting ? 'Resetting...' : 'Reset'}
             </button>
             <button
               className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:from-blue-700 hover:to-blue-800 disabled:opacity-50"
               type="submit"
-              disabled={loading}
+              disabled={isSaving || isResetting}
             >
               <Save size={16} />
-              {loading ? 'Saving...' : 'Save Settings'}
+              {isSaving ? 'Saving...' : 'Save Settings'}
             </button>
           </div>
         </form>

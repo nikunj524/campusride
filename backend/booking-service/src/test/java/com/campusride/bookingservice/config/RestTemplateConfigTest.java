@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -50,6 +51,27 @@ class RestTemplateConfigTest {
                 null,
                 Void.class
         );
+
+        server.verify();
+    }
+
+    @Test
+    void keepsAnExplicitServiceAuthorizationHeaderInsteadOfReplacingItWithTheCallerToken() {
+        MockHttpServletRequest incomingRequest = new MockHttpServletRequest();
+        incomingRequest.addHeader(HttpHeaders.AUTHORIZATION, TOKEN);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(incomingRequest));
+
+        RestTemplate restTemplate = new RestTemplateConfig().restTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+        server.expect(once(), requestTo("http://ride-service/api/rides/internal/rides/7/summary"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer booking-service-token"))
+                .andRespond(withSuccess("{}", org.springframework.http.MediaType.APPLICATION_JSON));
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth("booking-service-token");
+        restTemplate.exchange("http://ride-service/api/rides/internal/rides/7/summary", HttpMethod.GET,
+                new HttpEntity<>(headers), String.class);
 
         server.verify();
     }

@@ -62,7 +62,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 ? Role.ADMIN
                 : isAllowedActiveRole(user, activeRole) ? activeRole : user.getRole();
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                user.getEmail(),
+                new AuthenticatedUser(user.getId(), user.getEmail(), authenticationRole.name()),
                 null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + authenticationRole.name()))
         );

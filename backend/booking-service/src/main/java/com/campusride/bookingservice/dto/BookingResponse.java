@@ -1,6 +1,7 @@
 package com.campusride.bookingservice.dto;
 
 import com.campusride.bookingservice.enums.BookingStatus;
+import com.campusride.bookingservice.enums.PaymentStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,6 +22,7 @@ public class BookingResponse {
     private BookingStatus status;
     private Integer seats;
     private BigDecimal totalPrice;
+    private PaymentStatus paymentStatus;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -1,22 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, FileText, LoaderCircle, Users, XCircle } from 'lucide-react'
 import { userApi } from '../api/client'
 
 function AdminDashboard() {
   const navigate = useNavigate()
-  const [stats, setStats] = useState({
-    totalRequests: 0,
-    pendingRequests: 0,
-    approvedRequests: 0,
-    rejectedRequests: 0,
-  })
+  const [stats, setStats] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const hasLoaded = useRef(false)
 
   const loadStats = useCallback(async () => {
     setIsLoading(true)
+    setError('')
     try {
       const { data } = await userApi.get('/api/admin/driver-requests')
+      if (!Array.isArray(data)) {
+        throw new Error('The dashboard received an invalid response.')
+      }
+
       setStats({
         totalRequests: data.length,
         pendingRequests: data.filter(r => r.status === 'PENDING').length,
@@ -24,16 +26,16 @@ function AdminDashboard() {
         rejectedRequests: data.filter(r => r.status === 'REJECTED').length,
       })
     } catch (err) {
-      console.error('Failed to load stats:', err)
+      setError(err.response?.data?.message || err.message || 'Failed to load dashboard statistics.')
     } finally {
       setIsLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    queueMicrotask(() => {
-      loadStats()
-    })
+    if (hasLoaded.current) return
+    hasLoaded.current = true
+    loadStats()
   }, [loadStats])
 
   if (isLoading) {
@@ -42,6 +44,31 @@ function AdminDashboard() {
         <div className="flex flex-col items-center gap-3">
           <LoaderCircle className="animate-spin text-[#2563eb]" size={32} />
           <p className="text-sm font-medium text-[#53637f]">Loading dashboard...</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (error || !stats) {
+    return (
+      <section className="bg-[#f6f9ff] px-1 py-1 sm:px-2 sm:py-2">
+        <div className="mx-auto max-w-[1200px]">
+          <header className="mb-6">
+            <h1 className="m-0 text-2xl font-bold tracking-[-0.035em] text-[#12214a] sm:text-[1.8rem]">
+              Admin Dashboard
+            </h1>
+            <p className="mt-1 text-sm text-[#647590]">Manage driver requests and users</p>
+          </header>
+          <div className="rounded-2xl border border-red-100 bg-red-50 px-5 py-6 text-center shadow-sm">
+            <p className="text-sm font-semibold text-red-700">{error || 'Dashboard statistics are unavailable.'}</p>
+            <button
+              className="mt-4 rounded-lg bg-[#2563eb] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#164bc7]"
+              onClick={loadStats}
+              type="button"
+            >
+              Retry
+            </button>
+          </div>
         </div>
       </section>
     )

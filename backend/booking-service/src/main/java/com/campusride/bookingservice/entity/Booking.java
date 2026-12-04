@@ -1,6 +1,7 @@
 package com.campusride.bookingservice.entity;
 
 import com.campusride.bookingservice.enums.BookingStatus;
+import com.campusride.bookingservice.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -37,6 +38,19 @@ public class Booking {
     @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal totalPrice;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private PaymentStatus paymentStatus;
+
+    @Column(name = "razorpay_order_id", unique = true, length = 100)
+    private String razorpayOrderId;
+
+    @Column(name = "razorpay_payment_id", unique = true, length = 100)
+    private String razorpayPaymentId;
+
+    @Column(name = "payment_verified_at")
+    private LocalDateTime paymentVerifiedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -47,6 +61,9 @@ public class Booking {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
+        if (paymentStatus == null) {
+            paymentStatus = PaymentStatus.NOT_STARTED;
+        }
     }
 
     @PreUpdate
@@ -61,6 +78,7 @@ public class Booking {
         booking.seats = seats;
         booking.totalPrice = totalPrice;
         booking.status = BookingStatus.PENDING;
+        booking.paymentStatus = PaymentStatus.NOT_STARTED;
         return booking;
     }
 
@@ -72,7 +90,32 @@ public class Booking {
         this.status = BookingStatus.CANCELLED;
     }
 
+    public void reject() {
+        this.status = BookingStatus.REJECTED;
+    }
+
     public void complete() {
         this.status = BookingStatus.COMPLETED;
+    }
+
+    public void createPaymentOrder(String razorpayOrderId) {
+        this.razorpayOrderId = razorpayOrderId;
+        this.paymentStatus = PaymentStatus.ORDER_CREATED;
+    }
+
+    public void verifyPayment(String razorpayPaymentId) {
+        this.razorpayPaymentId = razorpayPaymentId;
+        this.paymentStatus = PaymentStatus.PAID;
+        this.paymentVerifiedAt = LocalDateTime.now();
+    }
+
+    public void failPayment() {
+        this.paymentStatus = PaymentStatus.FAILED;
+    }
+
+    public void cancelUnpaidPayment() {
+        if (paymentStatus != PaymentStatus.PAID) {
+            this.paymentStatus = PaymentStatus.CANCELLED;
+        }
     }
 }

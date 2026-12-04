@@ -14,6 +14,8 @@ import AdminHelp from './pages/AdminHelp'
 import BecomeDriverPage from './pages/BecomeDriverPage'
 import CreateRidePage from './pages/CreateRidePage'
 import DashboardPage from './pages/DashboardPage'
+import DriverBookingDetailsPage from './pages/DriverBookingDetailsPage'
+import StudentBookingDetailsPage from './pages/StudentBookingDetailsPage'
 import FindRidesPage from './pages/FindRidesPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import LandingPage from './pages/LandingPage'
@@ -23,6 +25,9 @@ import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import RideDetailsPage from './pages/RideDetailsPage'
 import VehiclePage from './pages/VehiclePage'
+import StudentPaymentsPage from './pages/StudentPaymentsPage'
+import DriverPaymentDetailsPage from './pages/DriverPaymentDetailsPage'
+import AdminPaymentManagementPage from './pages/AdminPaymentManagementPage'
 import './App.css'
 
 function App() {
@@ -37,7 +42,7 @@ function App() {
 
 function AppContent() {
   const location = useLocation()
-  const isStudentWorkspace = ['/dashboard', '/profile', '/become-driver', '/rides/find', '/rides/create', '/rides/my'].some(path => location.pathname.startsWith(path)) || location.pathname.match(/^\/rides\/\d+$/)
+  const isStudentWorkspace = ['/dashboard', '/profile', '/payments', '/become-driver', '/rides/find', '/rides/create', '/rides/my', '/rides/bookings/'].some(path => location.pathname.startsWith(path)) || location.pathname.match(/^\/rides\/\d+$/)
   const isDriverWorkspace = ['/driver/'].some(path => location.pathname.startsWith(path))
   const isAdminWorkspace = ['/admin/'].some(path => location.pathname.startsWith(path))
 
@@ -54,10 +59,12 @@ function AppContent() {
             <Route element={<StudentLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/payments" element={<StudentPaymentsPage />} />
               <Route path="/become-driver" element={<BecomeDriverPage />} />
               <Route path="/rides/find" element={<FindRidesPage />} />
               <Route path="/rides/create" element={<CreateRidePage />} />
               <Route path="/rides/my" element={<MyRidesPage />} />
+              <Route path="/rides/bookings/:bookingId" element={<StudentBookingDetailsPage />} />
               <Route path="/rides/:rideId" element={<RideDetailsPage />} />
             </Route>
           </Route>
@@ -65,11 +72,13 @@ function AppContent() {
             <Route element={<DriverLayout />}>
               <Route path="/driver/dashboard" element={<DashboardPage />} />
               <Route path="/driver/profile" element={<ProfilePage />} />
+              <Route path="/driver/payments" element={<DriverPaymentDetailsPage />} />
               <Route path="/driver/vehicles" element={<VehiclePage />} />
               <Route path="/driver/rides/find" element={<FindRidesPage />} />
               <Route path="/driver/rides/find/:rideId" element={<RideDetailsPage />} />
               <Route path="/driver/rides/create" element={<CreateRidePage />} />
               <Route path="/driver/rides/my" element={<MyRidesPage />} />
+              <Route path="/driver/bookings/:bookingId" element={<DriverBookingDetailsPage />} />
               <Route path="/driver/rides/:rideId" element={<RideDetailsPage />} />
             </Route>
           </Route>
@@ -81,6 +90,7 @@ function AppContent() {
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/help" element={<AdminHelp />} />
               <Route path="/admin/profile" element={<ProfilePage />} />
+              <Route path="/admin/payments" element={<AdminPaymentManagementPage />} />
             </Route>
           </Route>
           <Route path="*" element={<LandingPage />} />

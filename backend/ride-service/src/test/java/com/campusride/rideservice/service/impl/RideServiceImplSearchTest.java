@@ -92,6 +92,36 @@ class RideServiceImplSearchTest {
     }
 
     @Test
+    void searchExcludesPastDepartureTimes() {
+        Ride pastRide = pricedRide(1L, 50, LocalDateTime.now().minusMinutes(1));
+        Ride futureRide = pricedRide(2L, 50, LocalDateTime.now().plusMinutes(1));
+        when(rides.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Sort.class)))
+                .thenReturn(List.of(pastRide, futureRide));
+
+        assertEquals(List.of(2L), ids(search(null, null, null, null)));
+    }
+
+    @Test
+    void driverRideResponsesMarkNovember18DepartureExpiredOnNovember19WithoutChangingStoredStatus() {
+        Ride futurePending = statusRide(1L, RideStatus.PENDING, LocalDateTime.now().plusHours(1));
+        Ride pastPending = statusRide(2L, RideStatus.PENDING, LocalDateTime.of(2026, 11, 18, 23, 57));
+        Ride pastAccepted = statusRide(3L, RideStatus.ACCEPTED, LocalDateTime.now().minusHours(1));
+        Ride pastCancelled = statusRide(4L, RideStatus.CANCELLED, LocalDateTime.now().minusHours(1));
+        Ride pastCompleted = statusRide(5L, RideStatus.COMPLETED, LocalDateTime.now().minusHours(1));
+        when(rides.findByDriverId(1L)).thenReturn(List.of(
+                futurePending, pastPending, pastAccepted, pastCancelled, pastCompleted));
+
+        var responses = service.getDriverRides(1L, new AuthenticatedUser(1L, "driver@test", "DRIVER"));
+
+        assertEquals(List.of("PENDING", "EXPIRED", "EXPIRED", "CANCELLED", "COMPLETED"),
+                responses.stream().map(response -> response.displayStatus()).toList());
+        assertEquals(List.of(RideStatus.PENDING, RideStatus.PENDING, RideStatus.ACCEPTED,
+                        RideStatus.CANCELLED, RideStatus.COMPLETED),
+                List.of(futurePending.getStatus(), pastPending.getStatus(), pastAccepted.getStatus(),
+                        pastCancelled.getStatus(), pastCompleted.getStatus()));
+    }
+
+    @Test
     void minimumPriceExcludesCheaperRides() {
         Ride cheap = pricedRide(1L, 50, LocalDateTime.now().plusDays(1));
         Ride matching = pricedRide(2L, 100, LocalDateTime.now().plusDays(1));
@@ -189,6 +219,12 @@ class RideServiceImplSearchTest {
         return Ride.builder().id(id).driverId(id).type(RideType.OFFERING).source("Campus North").destination("City")
                 .departureTime(departureTime).availableSeats(3).totalSeats(3).reservedSeats(0).capacityReviewRequired(false)
                 .pricePerSeat(BigDecimal.valueOf(price)).status(RideStatus.PENDING).build();
+    }
+
+    private Ride statusRide(Long id, RideStatus status, LocalDateTime departureTime) {
+        return Ride.builder().id(id).driverId(1L).type(RideType.OFFERING).source("Campus North").destination("City")
+                .departureTime(departureTime).availableSeats(3).totalSeats(3).reservedSeats(0).capacityReviewRequired(false)
+                .pricePerSeat(BigDecimal.valueOf(50)).status(status).build();
     }
 
     private Ride ride(Long id, int availableSeats, int totalSeats, int reservedSeats, boolean reviewRequired) {

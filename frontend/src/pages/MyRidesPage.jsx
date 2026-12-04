@@ -4,13 +4,19 @@ import {
   ArrowRight,
   CalendarDays,
   CarFront,
+  CheckCircle2,
   IndianRupee,
   LoaderCircle,
   MapPin,
   UserRound,
+  X,
 } from 'lucide-react'
 import { bookingApi, rideApi } from '../api/client'
 import useAuth from '../hooks/useAuth'
+import { canPayForBooking, paymentActionLabel, paymentStatusLabel } from '../utils/paymentUi'
+import { openBookingPayment } from '../utils/bookingPayment'
+import { loadBookingRide } from '../utils/bookingRideView'
+import ProfileDetailsModal from '../components/ProfileDetailsModal'
 
 function MyRidesPage() {
   const { user } = useAuth()
@@ -19,23 +25,30 @@ function MyRidesPage() {
   const [bookedRides, setBookedRides] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [payingBookingId, setPayingBookingId] = useState(null)
+  const [profileRequest, setProfileRequest] = useState(null)
   
   // Determine if user is a driver - recalculate whenever user changes
   const isDriver = user?.role === 'DRIVER'
   const [driverActiveTab, setDriverActiveTab] = useState('offered')
   const activeTab = isDriver ? driverActiveTab : 'booked'
 
-  const loadRideForBooking = useCallback(async (booking) => {
-    const { data: ride } = await rideApi.get(`/api/rides/${booking.rideId}`)
-    return {
-      ...ride,
-      bookingId: booking.id,
-      bookingStatus: booking.status,
-      bookedSeats: booking.seats,
-      totalPrice: booking.totalPrice,
-      passengerId: booking.passengerId,
-    }
-  }, [])
+  const loadRideForBooking = useCallback(
+    (booking) => loadBookingRide(booking, async () => {
+      const { data } = await bookingApi.get(`/api/bookings/${booking.id}/ride-summary`)
+      return { id: data.rideId, ...data }
+    }),
+    []
+  )
+
+  const loadRideForDriverBooking = useCallback(
+    (booking) => loadBookingRide(booking, async (rideId) => {
+      const { data } = await rideApi.get(`/api/rides/${rideId}`)
+      return data
+    }),
+    []
+  )
 
   const loadMyRides = useCallback(async () => {
     if (!user?.id) return
@@ -54,7 +67,7 @@ function MyRidesPage() {
         setBookedRides(await Promise.all(
           bookingResponses
             .flatMap((response) => response.data)
-            .map(loadRideForBooking)
+            .map(loadRideForDriverBooking)
         ))
       } else {
         // Passenger booking records are the source of truth for this list.
@@ -69,7 +82,69 @@ function MyRidesPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [isDriver, loadRideForBooking, user])
+  }, [isDriver, loadRideForBooking, loadRideForDriverBooking, user])
+
+  const handlePayNow = async (booking, event) => {
+    event.stopPropagation()
+    if (payingBookingId) return
+
+    setError('')
+    setSuccess('')
+    setPayingBookingId(booking.bookingId)
+    try {
+      await openBookingPayment(booking.bookingId, {
+        onVerified: async ({ razorpay_order_id, razorpay_payment_id, razorpay_signature }) => {
+          try {
+            await bookingApi.post(`/api/bookings/${booking.bookingId}/payments/verify`, {
+              razorpayOrderId: razorpay_order_id,
+              razorpayPaymentId: razorpay_payment_id,
+              razorpaySignature: razorpay_signature,
+            })
+            setSuccess('Payment successful. Your payment has been verified.')
+            await loadMyRides()
+          } catch (err) {
+            setError(err.response?.data?.message || 'Payment could not be verified. Please try again.')
+          } finally {
+            setPayingBookingId(null)
+          }
+        },
+        onDismissed: () => {
+          setPayingBookingId(null)
+          setError('Payment was cancelled before completion.')
+        },
+        onFailed: () => {
+          setPayingBookingId(null)
+          setError('Payment failed. Your booking and reserved seats are unchanged.')
+        },
+      })
+    } catch (err) {
+      setPayingBookingId(null)
+      setError(err.response?.data?.message || err.message || 'Unable to start payment.')
+    }
+  }
+
+  const handleBookingAction = async (booking, status, event) => {
+    event.stopPropagation()
+    if (payingBookingId) return
+    if (status === 'REJECTED' && !window.confirm('Reject this pending booking? This does not reserve any seats.')) return
+
+    setError('')
+    setSuccess('')
+    setPayingBookingId(booking.bookingId)
+    try {
+      await bookingApi.patch(`/api/bookings/${booking.bookingId}/status`, { status })
+      await loadMyRides()
+      setSuccess(status === 'CONFIRMED'
+        ? 'Booking accepted. Seats have been reserved and the passenger can now pay.'
+        : 'Booking rejected. No seats were reserved.')
+    } catch (err) {
+      setError(err.response?.data?.message || (status === 'CONFIRMED'
+        ? 'Unable to accept this booking. Seats may no longer be available.'
+        : 'Unable to reject this booking.'))
+    } finally {
+      setPayingBookingId(null)
+    }
+  }
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -136,6 +211,12 @@ function MyRidesPage() {
           </div>
         )}
 
+        {success && (
+          <div className="mb-5 rounded-lg border border-green-100 bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
+            {success}
+          </div>
+        )}
+
         {displayRides.length === 0 ? (
           <div className="flex flex-col items-center rounded-2xl border border-[#e0e9f7] bg-white px-8 py-10 text-center">
             <CarFront className="text-[#647590]" size={40} />
@@ -164,19 +245,29 @@ function MyRidesPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {displayRides.map((ride) => (
               <RideCard
-                key={ride.id}
+                key={ride.bookingId || ride.id}
                 ride={ride}
-                onClick={() => navigate(isDriver ? `/driver/rides/${ride.id}` : `/rides/${ride.id}`)}
+                showExpiredStatus={isDriver && activeTab === 'offered'}
+                onPayNow={!isDriver ? handlePayNow : undefined}
+                onBookingAction={isDriver && activeTab === 'booked' ? handleBookingAction : undefined}
+                isPaying={payingBookingId === ride.bookingId}
+                onViewProfile={(request) => setProfileRequest(request)}
+                onClick={ride.rideDetailsUnavailable ? undefined : () => navigate(
+                  isDriver && activeTab === 'booked'
+                    ? `/driver/bookings/${ride.bookingId}`
+                    : isDriver ? `/driver/rides/${ride.id}` : `/rides/bookings/${ride.bookingId}`
+                )}
               />
             ))}
           </div>
         )}
       </div>
+      {profileRequest && <ProfileDetailsModal {...profileRequest} onClose={() => setProfileRequest(null)} />}
     </section>
   )
 }
 
-function RideCard({ ride, onClick }) {
+function RideCard({ ride, showExpiredStatus, onPayNow, onBookingAction, onViewProfile, isPaying, onClick }) {
   const { user } = useAuth()
   const departureDate = new Date(ride.departureTime).toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -193,16 +284,23 @@ function RideCard({ ride, onClick }) {
     ACCEPTED: 'bg-blue-100 text-blue-700',
     STARTED: 'bg-purple-100 text-purple-700',
     COMPLETED: 'bg-green-100 text-green-700',
+    REJECTED: 'bg-red-100 text-red-700',
     CANCELLED: 'bg-red-100 text-red-700',
+    EXPIRED: 'bg-orange-100 text-orange-700',
   }
 
   // Check if current user is the driver or passenger
   const isDriver = ride.driverId === user?.id
   const isPassenger = ride.passengerId === user?.id
+  const displayStatus = showExpiredStatus ? (ride.displayStatus || ride.status) : (ride.bookingStatus || ride.status)
+  const isDriverBooking = Boolean(onBookingAction && isDriver && ride.bookingId)
+  const bookedAt = ride.bookedAt ? new Date(ride.bookedAt).toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }) : 'Not available'
 
   return (
     <article
-      className="group cursor-pointer overflow-hidden rounded-xl border border-[#e0e9f7] bg-white p-5 shadow-sm transition hover:border-[#2563eb] hover:shadow-md"
+      className={`group overflow-hidden rounded-xl border border-[#e0e9f7] bg-white p-5 shadow-sm transition ${ride.rideDetailsUnavailable ? '' : 'cursor-pointer hover:border-[#2563eb] hover:shadow-md'}`}
       onClick={onClick}
     >
       <div className="mb-4 flex items-start justify-between">
@@ -214,7 +312,7 @@ function RideCard({ ride, onClick }) {
             <p className="text-sm font-bold text-[#182950]">
               {isDriver ? 'You (Driver)' : isPassenger ? 'Your Booking' : 'Ride'}
             </p>
-            <p className="text-xs text-[#647590]">Ride ID: {ride.id}</p>
+            <p className="text-xs text-[#647590]">Ride ID: {ride.id}{ride.bookingId ? ` · Booking ID: ${ride.bookingId}` : ''}</p>
             {ride.vehicleInfo?.vehicleNumber && (
               <p className="mt-1 text-sm font-bold text-[#12214a]">
                 🚗 {ride.vehicleInfo.vehicleNumber}
@@ -224,10 +322,10 @@ function RideCard({ ride, onClick }) {
         </div>
         <span
           className={`rounded-full px-3 py-1 text-xs font-bold ${
-            statusColors[ride.bookingStatus || ride.status] || 'bg-gray-100 text-gray-700'
+            statusColors[displayStatus] || 'bg-gray-100 text-gray-700'
           }`}
         >
-          {ride.bookingStatus || ride.status}
+          {displayStatus === 'EXPIRED' ? 'EXPIRED – Departure time passed' : displayStatus}
         </span>
       </div>
 
@@ -259,17 +357,97 @@ function RideCard({ ride, onClick }) {
       <div className="flex items-center justify-between border-t border-[#edf1f8] pt-4">
         <div className="flex items-center gap-1">
           <IndianRupee size={16} className="text-[#2563eb]" />
-          <span className="text-lg font-bold text-[#182950]">{ride.pricePerSeat}</span>
-          <span className="text-xs text-[#647590]">per seat</span>
+          <span className="text-lg font-bold text-[#182950]">
+            {ride.rideDetailsUnavailable ? ride.totalPrice : ride.pricePerSeat}
+          </span>
+          <span className="text-xs text-[#647590]">
+            {ride.rideDetailsUnavailable ? 'total fare' : 'per seat'}
+          </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-sm font-bold text-[#647590]">{ride.availableSeats} seats</span>
-          <ArrowRight
-            className="text-[#2563eb] transition group-hover:translate-x-1"
-            size={18}
-          />
+          <span className="text-sm font-bold text-[#647590]">
+            {ride.rideDetailsUnavailable ? `${ride.bookedSeats} booked` : `${ride.availableSeats} seats`}
+          </span>
+          {!ride.rideDetailsUnavailable && <ArrowRight className="text-[#2563eb] transition group-hover:translate-x-1" size={18} />}
         </div>
       </div>
+      {!isDriver && ride.bookingId && !ride.rideDetailsUnavailable && (
+        <div className="mt-4 grid gap-1 border-t border-[#edf1f8] pt-4 text-xs text-[#53637f] sm:grid-cols-2">
+          <p className="m-0"><span className="font-bold text-[#182950]">Driver ID:</span> {ride.driverId ?? 'Unavailable'}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Vehicle:</span> {ride.vehicleNumber || 'Unavailable'}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Booking status:</span> {ride.bookingStatus}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Total fare:</span> ₹{ride.totalPrice ?? 'Unavailable'}</p>
+          <button className="mt-2 justify-self-start font-bold text-[#2563eb] hover:underline" onClick={(event) => { event.stopPropagation(); onClick() }} type="button">View Details</button>
+        </div>
+      )}
+      {isDriverBooking && (
+        <div className="mt-4 grid gap-2 border-t border-[#edf1f8] pt-4 text-sm text-[#53637f] sm:grid-cols-2">
+          <p className="m-0 sm:col-span-2 text-xs font-bold uppercase tracking-[0.035em] text-[#72829d]">Student Booking Information</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Booking ID:</span> {ride.bookingId}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Booking Status:</span> {ride.bookingStatus}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Passenger:</span> ID {ride.passengerId}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Booking ID:</span> {ride.bookingId}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Seats:</span> {ride.bookedSeats}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Total fare:</span> ₹{ride.totalPrice}</p>
+          <p className="m-0 sm:col-span-2"><span className="font-bold text-[#182950]">Booked:</span> {bookedAt}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Payment Status:</span> {ride.paymentStatus || 'NOT_STARTED'}</p>
+          <p className="m-0 sm:col-span-2 pt-2 text-xs font-bold uppercase tracking-[0.035em] text-[#72829d]">Ride Information</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Driver ID:</span> {ride.driverId}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Available Seats:</span> {ride.availableSeats}</p>
+          {ride.vehicleInfo?.vehicleNumber && <p className="m-0"><span className="font-bold text-[#182950]">Vehicle:</span> {ride.vehicleInfo.vehicleNumber}</p>}
+          <button className="justify-self-start text-xs font-bold text-[#2563eb] hover:underline" onClick={(event) => { event.stopPropagation(); onClick() }} type="button">View Booking Details</button>
+          {['PENDING', 'CONFIRMED'].includes(ride.bookingStatus) && <button className="justify-self-start text-xs font-bold text-[#2563eb] hover:underline" onClick={(event) => { event.stopPropagation(); onViewProfile({ bookingId: ride.bookingId, personId: ride.passengerId, title: 'Student Details' }) }} type="button">View Student Details</button>}
+        </div>
+      )}
+      {!isDriver && ride.bookingId && ride.driverId && !ride.rideDetailsUnavailable && (
+        <div className="mt-4 border-t border-[#edf1f8] pt-4">
+          <button className="text-xs font-bold text-[#2563eb] hover:underline" onClick={(event) => { event.stopPropagation(); onViewProfile({ bookingId: ride.bookingId, personId: ride.driverId, title: 'Driver Details' }) }} type="button">View Driver Details</button>
+        </div>
+      )}
+      {ride.rideDetailsUnavailable && (
+        <div className="mt-4 grid gap-2 border-t border-[#edf1f8] pt-4 text-sm text-[#53637f] sm:grid-cols-2">
+          <p className="m-0"><span className="font-bold text-[#182950]">Booking ID:</span> {ride.bookingId}</p>
+          <p className="m-0"><span className="font-bold text-[#182950]">Seats booked:</span> {ride.bookedSeats}</p>
+          <p className="m-0 sm:col-span-2">Ride details could not be loaded. Your booking and payment records are still available.</p>
+        </div>
+      )}
+      {isDriverBooking && ride.bookingStatus === 'PENDING' && (
+        <div className="mt-4 flex flex-wrap gap-3 border-t border-[#edf1f8] pt-4">
+          <button
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#164bc7] disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isPaying}
+            onClick={(event) => onBookingAction(ride, 'CONFIRMED', event)}
+            type="button"
+          >
+            <CheckCircle2 size={15} />
+            {isPaying ? 'Accepting...' : 'Accept Booking'}
+          </button>
+          <button
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isPaying}
+            onClick={(event) => onBookingAction(ride, 'REJECTED', event)}
+            type="button"
+          >
+            <X size={15} />
+            {isPaying ? 'Rejecting...' : 'Reject Booking'}
+          </button>
+        </div>
+      )}
+      {onPayNow && (
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#edf1f8] pt-4">
+          <span className="text-xs font-bold text-[#647590]">{paymentStatusLabel(ride.paymentStatus)}</span>
+          {canPayForBooking({ status: ride.bookingStatus, paymentStatus: ride.paymentStatus }) && (
+            <button
+              className="rounded-lg bg-[#2563eb] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#164bc7] disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={isPaying}
+              onClick={(event) => onPayNow(ride, event)}
+              type="button"
+            >
+              {isPaying ? 'Opening payment...' : paymentActionLabel(ride.paymentStatus)}
+            </button>
+          )}
+        </div>
+      )}
     </article>
   )
 }

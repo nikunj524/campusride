@@ -4,11 +4,13 @@ import {
   Bell,
   Bike,
   CircleHelp,
+  CreditCard,
   FileText,
   LayoutDashboard,
   LogOut,
   Menu,
   Search,
+  Settings,
   UserRound,
   Users,
   X,
@@ -19,6 +21,7 @@ const navigation = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
   { label: 'Driver Requests', to: '/admin/driver-requests', icon: FileText },
   { label: 'Users', to: '/admin/users', icon: Users },
+  { label: 'Payment Management', to: '/admin/payments', icon: CreditCard },
 ]
 
 function AdminLayout() {
@@ -87,14 +90,14 @@ function AdminSidebar({ isOpen, onNavigate }) {
         Profile
       </NavLink>
       <div className="sidebar-bottom">
-        {/* <NavLink 
+        <NavLink 
           className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}
           onClick={onNavigate}
           to="/admin/settings"
         >
           <Settings size={18} />
           Settings
-        </NavLink> */}
+        </NavLink>
         <button className="sidebar-link" onClick={handleLogout} type="button"><LogOut size={18} />Logout</button>
         <NavLink 
           className="sidebar-help"

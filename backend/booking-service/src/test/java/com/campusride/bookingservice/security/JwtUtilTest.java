@@ -32,4 +32,15 @@ class JwtUtilTest {
         assertEquals("STUDENT", user.role());
         assertTrue(jwtUtil.isTokenValid(token, user));
     }
+
+    @Test
+    void createsShortLivedBookingServiceIdentity() {
+        JwtUtil jwtUtil = new JwtUtil(SECRET);
+
+        AuthenticatedUser service = jwtUtil.extractUser(jwtUtil.createBookingServiceToken());
+
+        assertEquals(0L, service.userId());
+        assertEquals("booking-service", service.email());
+        assertEquals("BOOKING_SERVICE", service.role());
+    }
 }

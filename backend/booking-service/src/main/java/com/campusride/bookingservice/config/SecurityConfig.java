@@ -50,8 +50,13 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/bookings").hasAnyRole("STUDENT", "DRIVER")
+                        .requestMatchers(HttpMethod.POST, "/api/bookings/*/payment-order", "/api/bookings/*/payments/verify")
+                        .hasAnyRole("STUDENT", "DRIVER")
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/*/status").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.PATCH, "/api/bookings/*/cancel").hasAnyRole("STUDENT", "DRIVER")
+                        .requestMatchers("/api/payments/student/**").hasRole("STUDENT")
+                        .requestMatchers("/api/payments/driver/**").hasRole("DRIVER")
+                        .requestMatchers("/api/admin/payments/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

@@ -38,8 +38,14 @@ CREATE TABLE `bookings` (
   `seats` int NOT NULL,
   `status` enum('CANCELLED','COMPLETED','CONFIRMED','PENDING') NOT NULL,
   `total_price` decimal(10,2) NOT NULL,
+  `payment_status` enum('CANCELLED','FAILED','NOT_STARTED','ORDER_CREATED','PAID') NOT NULL DEFAULT 'NOT_STARTED',
+  `razorpay_order_id` varchar(100) DEFAULT NULL,
+  `razorpay_payment_id` varchar(100) DEFAULT NULL,
+  `payment_verified_at` datetime(6) DEFAULT NULL,
   `updated_at` datetime(6) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_bookings_razorpay_order_id` (`razorpay_order_id`),
+  UNIQUE KEY `uk_bookings_razorpay_payment_id` (`razorpay_payment_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

@@ -2,6 +2,7 @@ package com.campusride.rideservice.controller;
 
 import com.campusride.rideservice.dto.CreateRideRequest;
 import com.campusride.rideservice.dto.RideResponse;
+import com.campusride.rideservice.dto.RideSummary;
 import com.campusride.rideservice.dto.SearchRideRequest;
 import com.campusride.rideservice.security.AuthenticatedUser;
 import com.campusride.rideservice.service.RideService;
@@ -45,6 +46,11 @@ public class RideController {
         return ResponseEntity.ok(rideService.getRide(rideId, currentUser(authentication)));
     }
 
+    @GetMapping("/internal/rides/{rideId}/summary")
+    public ResponseEntity<RideSummary> getBookingRideSummary(@PathVariable Long rideId, Authentication authentication) {
+        return ResponseEntity.ok(rideService.getBookingRideSummary(rideId, currentUser(authentication)));
+    }
+
     @PostMapping("/search")
     public ResponseEntity<List<RideResponse>> searchRides(@Valid @RequestBody SearchRideRequest request, Authentication authentication) {
         return ResponseEntity.ok(rideService.searchRides(request, currentUser(authentication)));
@@ -66,6 +72,17 @@ public class RideController {
             @RequestParam Integer seats,
             Authentication authentication) {
         rideService.reserveBookingSeats(rideId, bookingId, passengerId, seats, currentUser(authentication));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{rideId}/reservations/{bookingId}/confirm")
+    public ResponseEntity<Void> confirmBookingReservation(
+            @PathVariable Long rideId,
+            @PathVariable Long bookingId,
+            @RequestParam Long passengerId,
+            @RequestParam Integer seats,
+            Authentication authentication) {
+        rideService.confirmBookingReservation(rideId, bookingId, passengerId, seats, currentUser(authentication));
         return ResponseEntity.noContent().build();
     }
 

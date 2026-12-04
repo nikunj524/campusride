@@ -4,6 +4,7 @@ import com.campusride.rideservice.client.UserServiceClient;
 import com.campusride.rideservice.entity.Ride;
 import com.campusride.rideservice.entity.RideReservation;
 import com.campusride.rideservice.enums.RideType;
+import com.campusride.rideservice.enums.RideStatus;
 import com.campusride.rideservice.repository.RideRepository;
 import com.campusride.rideservice.repository.RideReservationRepository;
 import com.campusride.rideservice.security.AuthenticatedUser;
@@ -13,6 +14,7 @@ import java.lang.reflect.Field;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -36,14 +38,18 @@ class RideReservationWorkflowTest {
         when(rideRepository.findByIdForCapacityUpdate(7L)).thenReturn(Optional.of(ride));
         when(reservationRepository.findByBookingId(101L)).thenReturn(Optional.empty(), Optional.of(reservation));
 
-        service.reserveBookingSeats(7L, 101L, 20L, 2, driver);
+        service.confirmBookingReservation(7L, 101L, 20L, 2, driver);
         assertEquals(2, ride.getReservedSeats());
         assertEquals(2, ride.getAvailableSeats());
+        assertEquals(RideStatus.ACCEPTED, ride.getStatus());
+        assertEquals(20L, ride.getPassengerId());
         verify(reservationRepository).save(any(RideReservation.class));
 
         service.releaseBookingSeats(7L, 101L, passenger);
         assertEquals(0, ride.getReservedSeats());
         assertEquals(4, ride.getAvailableSeats());
+        assertEquals(RideStatus.PENDING, ride.getStatus());
+        assertNull(ride.getPassengerId());
 
         service.releaseBookingSeats(7L, 101L, passenger);
         assertEquals(0, ride.getReservedSeats());

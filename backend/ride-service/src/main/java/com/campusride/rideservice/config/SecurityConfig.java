@@ -50,11 +50,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/rides/internal/rides/*/summary").hasRole("BOOKING_SERVICE")
                         .requestMatchers(HttpMethod.POST, "/api/rides").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.PATCH, "/api/rides/*/start", "/api/rides/*/complete").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.PATCH, "/api/rides/*/accept", "/api/rides/*/cancel")
                         .hasAnyRole("STUDENT", "DRIVER")
-                        .requestMatchers(HttpMethod.POST, "/api/rides/*/reservations/*").hasRole("DRIVER")
+                        .requestMatchers(HttpMethod.POST, "/api/rides/*/reservations/*", "/api/rides/*/reservations/*/confirm").hasRole("DRIVER")
                         .requestMatchers(HttpMethod.PATCH, "/api/rides/*/reservations/*/release")
                         .hasAnyRole("STUDENT", "DRIVER")
                         .anyRequest().authenticated())

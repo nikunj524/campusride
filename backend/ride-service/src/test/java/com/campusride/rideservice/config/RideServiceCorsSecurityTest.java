@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -76,5 +77,28 @@ class RideServiceCorsSecurityTest {
 
         verify(rideService).searchRides(org.mockito.ArgumentMatchers.argThat(request ->
                 request.minimumAvailableSeats() == 4 && "gvp".equals(request.source())), eq(student));
+    }
+
+    @Test
+    void rejectsStudentDriverAndAdminTokensBeforeTheInternalSummaryController() throws Exception {
+        for (String role : java.util.List.of("STUDENT", "DRIVER", "ADMIN")) {
+            AuthenticatedUser user = new AuthenticatedUser(42L, role.toLowerCase() + "@test", role);
+            var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                    user, null, java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role)));
+            mockMvc.perform(get("/api/rides/internal/rides/7/summary").with(authentication(authentication)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void allowsOnlyBookingServiceAuthorityToReachTheInternalSummaryController() throws Exception {
+        AuthenticatedUser service = new AuthenticatedUser(0L, "booking-service", "BOOKING_SERVICE");
+        var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                service, null, java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_BOOKING_SERVICE")));
+        when(rideService.getBookingRideSummary(7L, service)).thenReturn(null);
+
+        mockMvc.perform(get("/api/rides/internal/rides/7/summary").with(authentication(authentication)))
+                .andExpect(status().isOk());
+        verify(rideService).getBookingRideSummary(7L, service);
     }
 }

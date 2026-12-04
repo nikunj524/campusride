@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   CheckCircle2,
   Edit3,
@@ -113,6 +114,7 @@ function ProfilePage() {
 
   const roleLabel = profile.role ? `${profile.role.charAt(0)}${profile.role.slice(1).toLowerCase()}` : 'Student'
   const isStudent = profile.role === 'STUDENT'
+  const isDriver = profile.role === 'DRIVER'
   const isDriverApproved = Boolean(profile.driverEligible || driverRequest?.status === 'APPROVED')
 
   return (
@@ -143,6 +145,7 @@ function ProfilePage() {
               </div>
             </form>
           ) : <ProfileInformation profile={profile} roleLabel={roleLabel} />}
+          {!isEditing && (isStudent || isDriver) && <div className="border-t border-[#edf1f8] px-5 py-4 sm:px-7"><Link className="text-sm font-bold text-[#2563eb] hover:underline" to={isStudent ? '/payments' : '/driver/payments'}>Payment History</Link></div>}
         </article>
         {isStudent && <DriverApplication
           driverRequest={driverRequest}

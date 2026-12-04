@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { rideApi } from '../api/client'
 import useAuth from '../hooks/useAuth'
+import { hasValidationErrors, validateRide } from '../utils/formValidation'
 
 function CreateRidePage() {
   const navigate = useNavigate()
@@ -26,6 +27,7 @@ function CreateRidePage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
 
   // Get minimum datetime (current time)
   const getMinDateTime = () => {
@@ -37,6 +39,12 @@ function CreateRidePage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    const validationErrors = validateRide(form)
+    setFieldErrors(validationErrors)
+    if (hasValidationErrors(validationErrors)) {
+      document.getElementById(Object.keys(validationErrors).find((field) => validationErrors[field]))?.focus()
+      return
+    }
     setError('')
     setSuccess('')
     setIsSubmitting(true)
@@ -78,6 +86,16 @@ function CreateRidePage() {
     }
   }
 
+  const updateField = (field, value) => {
+    const nextForm = { ...form, [field]: value }
+    setForm(nextForm)
+    setFieldErrors((current) => current[field] ? { ...current, [field]: validateRide(nextForm)[field] } : current)
+  }
+
+  const validateField = (field) => setFieldErrors((current) => ({ ...current, [field]: validateRide(form)[field] }))
+
+  const inputClassName = (field) => `w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm font-medium text-[#162750] outline-none transition focus:border-[#2563eb] focus:ring-4 focus:ring-[#e5efff] ${fieldErrors[field] ? 'border-red-500' : 'border-[#cfdbec]'}`
+
   return (
     <section className="bg-[#f6f9ff] px-1 py-1 sm:px-2 sm:py-2">
       <div className="mx-auto max-w-[720px]">
@@ -104,7 +122,7 @@ function CreateRidePage() {
         )}
 
         <article className="overflow-hidden rounded-2xl border border-[#e0e9f7] bg-white shadow-sm">
-          <form className="p-5 sm:p-7" onSubmit={handleSubmit}>
+          <form className="p-5 sm:p-7" noValidate onSubmit={handleSubmit}>
             <div className="mb-6 border-b border-[#edf1f8] pb-5">
               <h2 className="m-0 text-lg font-bold tracking-[-0.02em] text-[#14244c]">
                 Ride Details
@@ -121,13 +139,17 @@ function CreateRidePage() {
                   Pickup Location (From)
                 </span>
                 <input
-                  className="w-full rounded-lg border border-[#cfdbec] bg-white px-3.5 py-2.5 text-sm font-medium text-[#162750] outline-none transition focus:border-[#2563eb] focus:ring-4 focus:ring-[#e5efff]"
+                  aria-describedby={fieldErrors.source ? 'source-error' : undefined}
+                  aria-invalid={Boolean(fieldErrors.source)}
+                  className={inputClassName('source')}
+                  id="source"
                   placeholder="e.g., Satellite, Ahmedabad"
-                  required
                   type="text"
                   value={form.source}
-                  onChange={(e) => setForm({ ...form, source: e.target.value })}
+                  onBlur={() => validateField('source')}
+                  onChange={(e) => updateField('source', e.target.value)}
                 />
+                {fieldErrors.source && <p className="mt-1.5 text-xs font-medium text-red-600" id="source-error">{fieldErrors.source}</p>}
               </label>
 
               <label className="block">
@@ -136,15 +158,17 @@ function CreateRidePage() {
                   Drop Location (To)
                 </span>
                 <input
-                  className="w-full rounded-lg border border-[#cfdbec] bg-white px-3.5 py-2.5 text-sm font-medium text-[#162750] outline-none transition focus:border-[#2563eb] focus:ring-4 focus:ring-[#e5efff]"
+                  aria-describedby={fieldErrors.destination ? 'destination-error' : undefined}
+                  aria-invalid={Boolean(fieldErrors.destination)}
+                  className={inputClassName('destination')}
+                  id="destination"
                   placeholder="e.g., Gujarat University, Ahmedabad"
-                  required
                   type="text"
                   value={form.destination}
-                  onChange={(e) =>
-                    setForm({ ...form, destination: e.target.value })
-                  }
+                  onBlur={() => validateField('destination')}
+                  onChange={(e) => updateField('destination', e.target.value)}
                 />
+                {fieldErrors.destination && <p className="mt-1.5 text-xs font-medium text-red-600" id="destination-error">{fieldErrors.destination}</p>}
               </label>
 
               <div className="grid gap-5 sm:grid-cols-2">
@@ -154,15 +178,17 @@ function CreateRidePage() {
                     Departure Date & Time
                   </span>
                   <input
-                    className="w-full rounded-lg border border-[#cfdbec] bg-white px-3.5 py-2.5 text-sm font-medium text-[#162750] outline-none transition focus:border-[#2563eb] focus:ring-4 focus:ring-[#e5efff]"
-                    required
+                    aria-describedby={fieldErrors.departureTime ? 'departureTime-error' : undefined}
+                    aria-invalid={Boolean(fieldErrors.departureTime)}
+                    className={inputClassName('departureTime')}
+                    id="departureTime"
                     type="datetime-local"
                     min={getMinDateTime()}
                     value={form.departureTime}
-                    onChange={(e) =>
-                      setForm({ ...form, departureTime: e.target.value })
-                    }
+                    onBlur={() => validateField('departureTime')}
+                    onChange={(e) => updateField('departureTime', e.target.value)}
                   />
+                  {fieldErrors.departureTime && <p className="mt-1.5 text-xs font-medium text-red-600" id="departureTime-error">{fieldErrors.departureTime}</p>}
                   <p className="mt-1.5 text-xs text-[#7b8ca7]">
                     Departure time must be at least 10 minutes in the future
                   </p>
@@ -174,16 +200,18 @@ function CreateRidePage() {
                     Available Seats
                   </span>
                   <input
-                    className="w-full rounded-lg border border-[#cfdbec] bg-white px-3.5 py-2.5 text-sm font-medium text-[#162750] outline-none transition focus:border-[#2563eb] focus:ring-4 focus:ring-[#e5efff]"
+                    aria-describedby={fieldErrors.availableSeats ? 'availableSeats-error' : undefined}
+                    aria-invalid={Boolean(fieldErrors.availableSeats)}
+                    className={inputClassName('availableSeats')}
+                    id="availableSeats"
                     min="1"
                     max="10"
-                    required
                     type="number"
                     value={form.availableSeats}
-                    onChange={(e) =>
-                      setForm({ ...form, availableSeats: e.target.value })
-                    }
+                    onBlur={() => validateField('availableSeats')}
+                    onChange={(e) => updateField('availableSeats', e.target.value)}
                   />
+                  {fieldErrors.availableSeats && <p className="mt-1.5 text-xs font-medium text-red-600" id="availableSeats-error">{fieldErrors.availableSeats}</p>}
                 </label>
               </div>
 
@@ -193,17 +221,19 @@ function CreateRidePage() {
                   Price Per Seat (₹)
                 </span>
                 <input
-                  className="w-full rounded-lg border border-[#cfdbec] bg-white px-3.5 py-2.5 text-sm font-medium text-[#162750] outline-none transition focus:border-[#2563eb] focus:ring-4 focus:ring-[#e5efff]"
+                  aria-describedby={fieldErrors.pricePerSeat ? 'pricePerSeat-error' : undefined}
+                  aria-invalid={Boolean(fieldErrors.pricePerSeat)}
+                  className={inputClassName('pricePerSeat')}
+                  id="pricePerSeat"
                   min="0"
                   placeholder="e.g., 50"
-                  required
                   step="0.01"
                   type="number"
                   value={form.pricePerSeat}
-                  onChange={(e) =>
-                    setForm({ ...form, pricePerSeat: e.target.value })
-                  }
+                  onBlur={() => validateField('pricePerSeat')}
+                  onChange={(e) => updateField('pricePerSeat', e.target.value)}
                 />
+                {fieldErrors.pricePerSeat && <p className="mt-1.5 text-xs font-medium text-red-600" id="pricePerSeat-error">{fieldErrors.pricePerSeat}</p>}
               </label>
 
               <label className="block">

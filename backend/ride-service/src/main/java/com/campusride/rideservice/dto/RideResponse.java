@@ -17,6 +17,7 @@ public record RideResponse(
         Integer availableSeats,
         BigDecimal pricePerSeat,
         RideStatus status,
+        String displayStatus,
         String notes,
         LocalDateTime createdAt,
         VehicleInfo vehicleInfo

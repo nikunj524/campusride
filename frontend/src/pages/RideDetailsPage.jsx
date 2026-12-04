@@ -16,6 +16,9 @@ import {
 } from 'lucide-react'
 import { bookingApi, rideApi } from '../api/client'
 import useAuth from '../hooks/useAuth'
+import ProfileDetailsModal from '../components/ProfileDetailsModal'
+import { openBookingPayment } from '../utils/bookingPayment'
+import { canPayForBooking, paymentActionLabel, paymentStatusLabel } from '../utils/paymentUi'
 
 function RideDetailsPage() {
   const { rideId } = useParams()
@@ -27,6 +30,9 @@ function RideDetailsPage() {
   const [isActionLoading, setIsActionLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [existingBooking, setExistingBooking] = useState(null)
+  const [isBookingLoading, setIsBookingLoading] = useState(true)
+  const [isProfileOpen, setIsProfileOpen] = useState(false)
 
   const loadRideDetails = useCallback(async () => {
     setIsLoading(true)
@@ -47,6 +53,26 @@ function RideDetailsPage() {
     })
   }, [loadRideDetails])
 
+  const loadExistingBooking = useCallback(async () => {
+    if (!user?.id) return
+    setIsBookingLoading(true)
+    try {
+      const { data } = await bookingApi.get(`/api/bookings/passenger/${user.id}`)
+      setExistingBooking(data.find((booking) => Number(booking.rideId) === Number(rideId)) || null)
+    } catch {
+      // Booking creation remains protected by the backend; do not render fake state here.
+      setExistingBooking(null)
+    } finally {
+      setIsBookingLoading(false)
+    }
+  }, [rideId, user])
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      loadExistingBooking()
+    })
+  }, [loadExistingBooking])
+
   const handleAcceptRide = async () => {
     setError('')
     setSuccess('')
@@ -59,6 +85,7 @@ function RideDetailsPage() {
         seats: 1,
       })
       await loadRideDetails()
+      await loadExistingBooking()
       setSuccess('Ride booked successfully! The driver will be notified.')
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to book ride.')
@@ -117,6 +144,44 @@ function RideDetailsPage() {
     }
   }
 
+  const handlePayNow = async () => {
+    if (!existingBooking || isActionLoading) return
+
+    setError('')
+    setSuccess('')
+    setIsActionLoading(true)
+    try {
+      await openBookingPayment(existingBooking.id, {
+        onVerified: async ({ razorpay_order_id, razorpay_payment_id, razorpay_signature }) => {
+          try {
+            await bookingApi.post(`/api/bookings/${existingBooking.id}/payments/verify`, {
+              razorpayOrderId: razorpay_order_id,
+              razorpayPaymentId: razorpay_payment_id,
+              razorpaySignature: razorpay_signature,
+            })
+            setSuccess('Payment successful. Your payment has been verified.')
+            await loadExistingBooking()
+          } catch (err) {
+            setError(err.response?.data?.message || 'Payment could not be verified. Please try again.')
+          } finally {
+            setIsActionLoading(false)
+          }
+        },
+        onDismissed: () => {
+          setIsActionLoading(false)
+          setError('Payment was cancelled before completion.')
+        },
+        onFailed: () => {
+          setIsActionLoading(false)
+          setError('Payment failed. Your booking and reserved seats are unchanged.')
+        },
+      })
+    } catch (err) {
+      setIsActionLoading(false)
+      setError(err.response?.data?.message || err.message || 'Unable to start payment.')
+    }
+  }
+
   if (isLoading) {
     return (
       <section className="grid min-h-[400px] place-items-center">
@@ -151,19 +216,20 @@ function RideDetailsPage() {
   }
 
   const isDriver = ride.driverId === user.id
-  const isPassenger = ride.passengerId === user.id
+  const isPassenger = Boolean(existingBooking) || ride.passengerId === user.id
   const isDriverSearchRoute = location.pathname.startsWith('/driver/rides/find/')
 
   if (user?.role === 'DRIVER' && !isDriver && !isDriverSearchRoute) {
     return <Navigate to="/driver/rides/my" replace />
   }
 
-  const canAccept = !isDriver && ride.status === 'PENDING' && !ride.passengerId
+  const canAccept = !isDriver && !isBookingLoading && !existingBooking && ride.status === 'PENDING' && ride.availableSeats > 0
   const canStart = isDriver && ride.status === 'ACCEPTED'
   const canComplete = isDriver && ride.status === 'STARTED'
   const canCancel =
     (isDriver || isPassenger) &&
     ['PENDING', 'ACCEPTED'].includes(ride.status)
+  const canPay = canPayForBooking(existingBooking)
 
   const departureDate = new Date(ride.departureTime).toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -178,8 +244,11 @@ function RideDetailsPage() {
   const statusColors = {
     PENDING: 'bg-yellow-100 text-yellow-700 border-yellow-200',
     ACCEPTED: 'bg-blue-100 text-blue-700 border-blue-200',
+    CONFIRMED: 'bg-blue-100 text-blue-700 border-blue-200',
     STARTED: 'bg-purple-100 text-purple-700 border-purple-200',
     COMPLETED: 'bg-green-100 text-green-700 border-green-200',
+    PAID: 'bg-green-100 text-green-700 border-green-200',
+    REJECTED: 'bg-red-100 text-red-700 border-red-200',
     CANCELLED: 'bg-red-100 text-red-700 border-red-200',
   }
 
@@ -210,13 +279,33 @@ function RideDetailsPage() {
             </h1>
             <p className="mt-1 text-sm text-[#647590]">Ride ID: {ride.id}</p>
           </div>
-          <span
-            className={`rounded-lg border px-4 py-2 text-sm font-bold ${
-              statusColors[ride.status] || 'bg-gray-100 text-gray-700 border-gray-200'
-            }`}
-          >
-            {ride.status}
-          </span>
+          <div className="flex flex-wrap justify-end gap-2">
+            <span
+              className={`rounded-lg border px-4 py-2 text-sm font-bold ${
+                statusColors[ride.status] || 'bg-gray-100 text-gray-700 border-gray-200'
+              }`}
+            >
+              Ride Status: {ride.status}
+            </span>
+            {existingBooking && (
+              <>
+                <span
+                  className={`rounded-lg border px-4 py-2 text-sm font-bold ${
+                    statusColors[existingBooking.status] || 'bg-gray-100 text-gray-700 border-gray-200'
+                  }`}
+                >
+                  Your Booking Status: {existingBooking.status}
+                </span>
+                <span
+                  className={`rounded-lg border px-4 py-2 text-sm font-bold ${
+                    statusColors[existingBooking.paymentStatus] || 'bg-gray-100 text-gray-700 border-gray-200'
+                  }`}
+                >
+                  Payment Status: {existingBooking.paymentStatus}
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
         {success && (
@@ -277,7 +366,7 @@ function RideDetailsPage() {
               </div>
             )}
 
-            {ride.vehicleInfo && ride.passengerId && (
+            {ride.vehicleInfo && existingBooking && (
               <div className="mb-6 rounded-lg border border-[#e0e9f7] bg-[#f6f9ff] p-5">
                 <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-[0.035em] text-[#72829d]">
                   <Car size={16} className="text-[#2563eb]" />
@@ -294,6 +383,33 @@ function RideDetailsPage() {
             )}
 
             <div className="flex flex-wrap gap-3 border-t border-[#edf1f8] pt-6">
+              {!isDriver && !isBookingLoading && existingBooking && (
+                <div className="w-full rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="m-0">{existingBooking.status === 'PENDING' ? 'Booking Request Pending' : existingBooking.status === 'REJECTED' ? 'Booking Request Rejected' : existingBooking.status === 'CANCELLED' ? 'Booking Cancelled' : existingBooking.paymentStatus === 'PAID' ? 'Already Booked — Payment Paid' : 'Booking Confirmed'}</p>
+                      {existingBooking.status === 'CONFIRMED' && <p className="mt-1 text-xs font-bold text-[#647590]">{paymentStatusLabel(existingBooking.paymentStatus)}</p>}
+                    </div>
+                    {canPay && (
+                      <button
+                        className="inline-flex w-full items-center justify-center rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#164bc7] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                        disabled={isActionLoading}
+                        onClick={handlePayNow}
+                        type="button"
+                      >
+                        {isActionLoading ? 'Opening payment...' : paymentActionLabel(existingBooking.paymentStatus)}
+                      </button>
+                    )}
+                  </div>
+                  <button className="mt-2 font-bold text-[#2563eb] underline" onClick={() => navigate('/rides/my')} type="button">View My Booking</button>
+                </div>
+              )}
+              {!isDriver && !isBookingLoading && !existingBooking && ride.availableSeats <= 0 && (
+                <div className="w-full rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">No Seats Available</div>
+              )}
+              {!isDriver && existingBooking && (
+                <button className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-5 py-2.5 text-sm font-bold text-[#2563eb] transition hover:bg-blue-50" onClick={() => setIsProfileOpen(true)} type="button"><UserRound size={16} />View Driver Details</button>
+              )}
               {canAccept && (
                 <button
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#164bc7] disabled:opacity-60 sm:flex-none"
@@ -345,6 +461,7 @@ function RideDetailsPage() {
           </div>
         </article>
       </div>
+      {isProfileOpen && existingBooking && <ProfileDetailsModal bookingId={existingBooking.id} personId={ride.driverId} title="Driver Details" onClose={() => setIsProfileOpen(false)} />}
     </section>
   )
 }
